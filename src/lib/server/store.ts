@@ -111,8 +111,22 @@ function signupRow(s: Signup) {
   };
 }
 
+/**
+ * The project URL is often pasted from the dashboard with a path, e.g.
+ * "https://abc.supabase.co/rest/v1/". Keep only the origin so we never request
+ * /rest/v1/rest/v1/... (PostgREST answers that with 404 PGRST125).
+ */
+export function supabaseRoot(raw: string): string {
+  const trimmed = raw.trim();
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+  }
+}
+
 function supabaseStore(baseUrl: string, serviceKey: string): Store {
-  const root = baseUrl.replace(/\/+$/, "");
+  const root = supabaseRoot(baseUrl);
   async function upsert(table: "leads" | "signups", row: Record<string, unknown>) {
     const res = await fetch(`${root}/rest/v1/${table}?on_conflict=email`, {
       method: "POST",

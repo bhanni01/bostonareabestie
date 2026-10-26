@@ -180,3 +180,18 @@ describe("no adapter configured", () => {
     expect(getStore().kind).toBe("file");
   });
 });
+
+describe("supabaseRoot", () => {
+  it("keeps only the origin, whatever form the dashboard URL was pasted in", async () => {
+    const { supabaseRoot } = await import("@/lib/server/store");
+    for (const raw of [
+      "https://proj.supabase.co",
+      "https://proj.supabase.co/",
+      "https://proj.supabase.co/rest/v1",
+      "https://proj.supabase.co/rest/v1/",
+      "  https://proj.supabase.co/rest/v1/  ",
+    ]) {
+      expect(supabaseRoot(raw)).toBe("https://proj.supabase.co");
+    }
+  });
+});
