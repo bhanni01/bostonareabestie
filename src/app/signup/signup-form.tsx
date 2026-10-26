@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { site } from "@/config/site";
 import { bestieTypes, neighborhoods } from "@/content/landing";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
@@ -15,6 +16,9 @@ import {
   type SignupErrors,
   type SignupField,
 } from "@/lib/signup-schema";
+
+const legalLink =
+  "rounded-sm font-medium text-bestie-ink underline underline-offset-4 hover:text-bestie-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
 
 const inputBox =
   "h-[46px] w-full rounded-[16px] bg-black/5 px-4 text-[16px] text-bestie-ink placeholder:text-bestie-ink-soft transition-shadow focus:outline-none focus:ring-2 focus:ring-bestie-accent-strong aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-bestie-error";
@@ -343,7 +347,7 @@ export function SignupForm({ initialEmail }: { initialEmail: string }) {
           className={`${inputBox} appearance-none bg-[length:12px] bg-[right_1rem_center] bg-no-repeat`}
           style={{
             backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234a1622' stroke-width='1.6'/%3E%3C/svg%3E\")",
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232e1a4f' stroke-width='1.6'/%3E%3C/svg%3E\")",
           }}
         >
           <option value="" disabled>
@@ -473,7 +477,8 @@ export function SignupForm({ initialEmail }: { initialEmail: string }) {
               className="mt-0.5 size-5 shrink-0 accent-bestie-accent-strong"
             />
             <span>
-              we&apos;ll text you intros. msg &amp; data rates may apply. reply STOP to opt out.
+              text me intros and account messages from {site.name}. message frequency varies;
+              msg &amp; data rates may apply. reply STOP to opt out, HELP for help.
             </span>
           </label>
           <FieldError id="smsConsent-error" message={errors.smsConsent} />
@@ -499,6 +504,19 @@ export function SignupForm({ initialEmail }: { initialEmail: string }) {
         className="text-center text-sm font-medium text-bestie-error empty:hidden focus:outline-none"
       >
         {formError ?? ""}
+      </p>
+
+      {/* Clickwrap assent: required for the terms (and their arbitration clause) to bind. */}
+      <p className="text-center text-sm leading-relaxed text-bestie-ink-soft">
+        by tapping &ldquo;find my bestie&rdquo; you agree to our{" "}
+        <Link href={site.links.terms} target="_blank" className={legalLink}>
+          terms of service
+        </Link>
+        , including binding arbitration, and our{" "}
+        <Link href={site.links.privacy} target="_blank" className={legalLink}>
+          privacy policy
+        </Link>
+        .
       </p>
 
       <button

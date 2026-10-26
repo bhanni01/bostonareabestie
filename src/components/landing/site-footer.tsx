@@ -1,12 +1,9 @@
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-import type { ComponentType, SVGProps } from "react";
 import { site } from "@/config/site";
-import { InstagramIcon, TiktokIcon, XIcon } from "./social-icons";
 
 const isExternal = (href: string) => /^https?:\/\//.test(href);
 
-// No radius here: each caller sets its own (rounded-sm for text links, rounded-full for icons).
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
 
@@ -16,12 +13,6 @@ const resources = [
   { label: "privacy", href: site.links.privacy },
   { label: "cookies", href: site.links.cookies },
 ] as const;
-
-const socials: { label: string; href: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { label: "instagram", href: site.social.instagram, Icon: InstagramIcon },
-  { label: "tiktok", href: site.social.tiktok, Icon: TiktokIcon },
-  { label: "x", href: site.social.x, Icon: XIcon },
-];
 
 // Cache Components forbids `new Date()` in the prerendered shell; a cached scope is allowed.
 async function CurrentYear() {
@@ -69,27 +60,20 @@ export function SiteFooter() {
         </nav>
 
         <div>
-          <h2 className="text-sm font-semibold tracking-wide text-bestie-ink lowercase">follow</h2>
-          <ul role="list" className="mt-3 flex gap-2">
-            {socials.map(({ label, href, Icon }) => (
-              <li key={label}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`${site.name} on ${label === "x" ? "X" : label}`}
-                  className={`grid size-11 place-items-center rounded-full bg-bestie-paper text-bestie-ink shadow-sm hover:bg-bestie-accent motion-safe:transition-colors ${focusRing}`}
-                >
-                  <Icon className="size-5" />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-sm font-semibold tracking-wide text-bestie-ink lowercase">contact</h2>
+          <p className="mt-3 text-sm">
+            <a
+              href={`mailto:${site.legal.email}`}
+              className={`rounded-sm text-bestie-ink-soft hover:text-bestie-ink hover:underline underline-offset-4 ${focusRing}`}
+            >
+              {site.legal.email}
+            </a>
+          </p>
         </div>
       </div>
 
       <p className="mx-auto mt-12 max-w-5xl text-xs text-bestie-ink-soft">
-        © {site.name} <CurrentYear />
+        © <CurrentYear /> {site.legal.entity}. {site.name} is operated by {site.legal.entity}.
       </p>
     </footer>
   );

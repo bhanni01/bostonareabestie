@@ -9,15 +9,15 @@ export const site = {
   tagline: "a friend that texts you new friends",
   description:
     "Meet verified friends in Boston. Sign up with your work or school email, tell us what kind of friend you want, and get an intro every Wednesday.",
-  themeColor: "#f6dfe3",
+  themeColor: "#ebe4f7",
   // Mirrors the --bestie-* tokens in src/app/globals.css for code that can't read CSS
   // variables (generated icons, OG image, favicon script). Change both together.
   colors: {
-    bg: "#f6dfe3",
-    ink: "#4a1622",
-    inkSoft: "#7a4553",
-    accentStrong: "#a8325b",
-    paper: "#fffaf7",
+    bg: "#ebe4f7",
+    ink: "#2e1a4f",
+    inkSoft: "#5b4a7a",
+    accentStrong: "#6d3fc0",
+    paper: "#fcfaff",
   },
   links: {
     careers: process.env.NEXT_PUBLIC_CAREERS_URL ?? "/careers",
@@ -25,10 +25,13 @@ export const site = {
     privacy: process.env.NEXT_PUBLIC_PRIVACY_URL ?? "/legal/privacy",
     cookies: process.env.NEXT_PUBLIC_COOKIES_URL ?? "/legal/cookies",
   },
-  social: {
-    instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "https://instagram.com",
-    tiktok: process.env.NEXT_PUBLIC_TIKTOK_URL ?? "https://tiktok.com",
-    x: process.env.NEXT_PUBLIC_X_URL ?? "https://x.com",
+  // The party users contract with in the terms. Used by every legal page.
+  legal: {
+    entity: "AlmaData LLC",
+    email: "hello@bostonareabestie.com",
+    governingState: "Massachusetts",
+    venue: "Suffolk County, Massachusetts",
+    effectiveDate: "October 25, 2026",
   },
   // Where the landing form hands off to. Defaults to our own /signup page.
   signupPath: process.env.NEXT_PUBLIC_SIGNUP_URL ?? "/signup",

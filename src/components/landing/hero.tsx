@@ -1,46 +1,22 @@
-import type { ReactNode } from "react";
 import { hero } from "@/content/landing";
 import { AttributionCapture } from "@/lib/attribution";
 import { EmailForm } from "./email-form";
-import { CannoliScene, EsplanadeScene, Polaroid } from "./polaroid";
 import { ZakimBridge } from "./zakim-bridge";
-
-// Illustrated scenes stand in for photos (no real people). Matched by position.
-const scenes: Array<(label: string) => ReactNode> = [
-  (label) => <CannoliScene label={label} />,
-  (label) => <EsplanadeScene label={label} />,
-];
-
-// Mobile: a small side-by-side pair above the kicker (no overlap, or the right frame
-// covers the left caption). Desktop: flanking the headline,
-// hanging into the page margin like the reference.
-const placement = [
-  "lg:absolute lg:left-2 lg:top-16 xl:-left-6 xl:top-12",
-  "mt-5 lg:absolute lg:right-2 lg:top-40 lg:mt-0 xl:-right-6 xl:top-36",
-];
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero-heading" className="relative overflow-x-clip">
+    // On desktop the hero fills the first screen (minus the sm:h-20 header) and the bridge takes
+    // whatever height is left, scaling down to fit, so it is fully visible on load. Phones and
+    // tablets have the room already, so there the bridge just follows the form at its natural size.
+    <section
+      aria-labelledby="hero-heading"
+      className="relative flex flex-col overflow-x-clip lg:min-h-[calc(100svh-5rem)]"
+    >
       <AttributionCapture />
-      <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 sm:pt-8 lg:pb-20 lg:pt-14">
-        <div className="mb-6 flex items-start justify-center gap-3 sm:mb-8 sm:gap-6 lg:contents">
-          {hero.polaroids.map((p, i) => (
-            <Polaroid
-              key={p.caption}
-              caption={p.caption}
-              tilt={p.tilt}
-              className={`relative w-[142px] shrink-0 sm:w-[160px] lg:w-[150px] xl:w-[220px] ${placement[i] ?? ""}`}
-            >
-              {scenes[i]?.(p.caption)}
-            </Polaroid>
-          ))}
-        </div>
-
+      <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-6 pt-8 sm:px-6 sm:pt-10 lg:pb-8 short:pt-4 sm:short:pt-5">
         {/*
           No z-index here on purpose: a z-index would make this a stacking context and trap the
           email form's lifted z-index under the keyboard overlay (which is portaled to <body>).
-          Positioned and later in the DOM, it already paints above the polaroids.
         */}
         <div className="relative mx-auto flex max-w-[600px] flex-col items-center text-center lg:max-w-[640px] xl:max-w-[760px]">
           <p className="font-hand text-2xl leading-none text-bestie-accent-strong sm:text-3xl">
@@ -48,16 +24,16 @@ export function Hero() {
           </p>
           <h1
             id="hero-heading"
-            className="mt-3 font-display text-[clamp(2.75rem,10vw,5.5rem)] font-semibold leading-[0.92] tracking-[-0.03em] text-balance text-bestie-ink lowercase"
+            className="mt-3 font-display text-[clamp(2.75rem,min(10vw,10svh),5.5rem)] font-semibold leading-[0.92] tracking-[-0.03em] text-balance text-bestie-ink lowercase"
             style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
           >
             {hero.headline}
           </h1>
-          <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-pretty text-bestie-ink-soft sm:text-lg">
+          <p className="mt-5 max-w-[34rem] short:mt-3 text-base leading-relaxed text-pretty text-bestie-ink-soft sm:text-lg">
             {hero.pitch}
           </p>
 
-          <div className="mt-7 w-full">
+          <div className="mt-7 w-full short:mt-4">
             <EmailForm placement="hero" />
           </div>
           <p className="mt-3 text-sm font-medium tracking-wide text-bestie-ink-soft">
@@ -65,7 +41,9 @@ export function Hero() {
           </p>
         </div>
 
-        <ZakimBridge className="mx-auto mt-10 max-w-3xl text-bestie-ink/60 sm:mt-12" />
+        <div className="relative mx-auto mt-8 aspect-[600/170] w-full max-w-5xl sm:mt-10 short:mt-4 sm:short:mt-5 lg:aspect-auto lg:min-h-[110px] lg:flex-1">
+          <ZakimBridge className="absolute inset-0 h-full w-full text-bestie-ink/60" />
+        </div>
       </div>
     </section>
   );

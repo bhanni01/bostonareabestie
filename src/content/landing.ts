@@ -6,10 +6,6 @@ export const hero = {
   pitch:
     "our ai agent introduces you to verified friends every wednesday. work or school email + selfie verified, so everyone here is real.",
   microcopy: "free · 18+ · friends only",
-  polaroids: [
-    { caption: "north end cannoli run", tilt: -6 },
-    { caption: "esplanade sunset", tilt: 5 },
-  ],
 } as const;
 
 export const emailFormCopy = {
@@ -90,20 +86,20 @@ export const finalCta = {
 } as const;
 
 export const neighborhoods = [
+  "allston / brighton",
   "back bay",
   "beacon hill",
-  "south end",
-  "north end",
-  "seaport",
-  "south boston",
-  "jamaica plain",
-  "allston / brighton",
-  "fenway / kenmore",
-  "cambridge",
-  "somerville",
   "brookline",
+  "cambridge",
   "charlestown",
   "dorchester",
+  "fenway / kenmore",
+  "jamaica plain",
+  "north end",
+  "seaport",
+  "somerville",
+  "south boston",
+  "south end",
   "elsewhere in greater boston",
   "not in boston yet",
 ] as const;

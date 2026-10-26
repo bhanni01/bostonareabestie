@@ -21,7 +21,7 @@ export function HowItWorks() {
             {/* Sticker numeral. The <ol> already announces position, so this is decorative. */}
             <div
               aria-hidden="true"
-              className={`relative grid size-24 place-items-center rounded-full bg-bestie-accent shadow-[0_10px_20px_-10px_rgb(74_22_34/0.5)] sm:size-28 ${tilts[i % tilts.length]}`}
+              className={`relative grid size-24 place-items-center rounded-full bg-bestie-accent shadow-[0_10px_20px_-10px_rgb(46_26_79/0.5)] sm:size-28 ${tilts[i % tilts.length]}`}
             >
               <span className="absolute inset-1.5 rounded-full border-2 border-dashed border-bestie-paper/80" />
               <span className="font-display text-5xl leading-none font-bold text-bestie-ink sm:text-6xl">

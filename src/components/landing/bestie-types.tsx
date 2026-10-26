@@ -2,7 +2,7 @@ import { bestieTypes } from "@/content/landing";
 import { SectionHeading } from "./section-heading";
 
 const chipClass =
-  "inline-flex items-center whitespace-nowrap rounded-full border border-bestie-ink/10 bg-bestie-paper px-4 py-2 text-sm font-medium text-bestie-ink shadow-[0_6px_14px_-8px_rgb(74_22_34/0.35)] sm:px-5 sm:py-2.5 sm:text-base";
+  "inline-flex items-center whitespace-nowrap rounded-full border border-bestie-ink/10 bg-bestie-paper px-4 py-2 text-sm font-medium text-bestie-ink shadow-[0_6px_14px_-8px_rgb(46_26_79/0.35)] sm:px-5 sm:py-2.5 sm:text-base";
 
 // Keyframes live with the only component that uses them. React 19 hoists and dedupes this.
 const marqueeCss = `@keyframes bestie-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}`;

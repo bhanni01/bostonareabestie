@@ -30,7 +30,7 @@ export function Faq() {
         {faq.items.map((item) => (
           <details
             key={item.q}
-            className="group rounded-2xl border border-bestie-ink/10 bg-bestie-paper/80 shadow-[0_6px_16px_-12px_rgb(74_22_34/0.4)] open:bg-bestie-paper"
+            className="group rounded-2xl border border-bestie-ink/10 bg-bestie-paper/80 shadow-[0_6px_16px_-12px_rgb(46_26_79/0.4)] open:bg-bestie-paper"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left font-display text-lg font-semibold text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong sm:px-6 sm:py-5 sm:text-xl [&::-webkit-details-marker]:hidden">
               <span>{item.q}</span>

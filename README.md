@@ -48,9 +48,6 @@ never put a secret behind that prefix. The full annotated list is in `.env.examp
 | `NEXT_PUBLIC_TERMS_URL` | public | `/legal/terms` | Footer link |
 | `NEXT_PUBLIC_PRIVACY_URL` | public | `/legal/privacy` | Footer link |
 | `NEXT_PUBLIC_COOKIES_URL` | public | `/legal/cookies` | Footer link |
-| `NEXT_PUBLIC_INSTAGRAM_URL` | public | `https://instagram.com` | Social link |
-| `NEXT_PUBLIC_TIKTOK_URL` | public | `https://tiktok.com` | Social link |
-| `NEXT_PUBLIC_X_URL` | public | `https://x.com` | Social link |
 | `SUPABASE_URL` | server | none | Supabase project URL (storage option 1) |
 | `SUPABASE_SERVICE_ROLE_KEY` | server, secret | none | Service role key. Bypasses RLS: server only. |
 | `SIGNUP_WEBHOOK_URL` | server | none | Webhook endpoint (storage option 2) |

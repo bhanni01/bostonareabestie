@@ -37,7 +37,10 @@ export function ZakimBridge({ className = "" }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className={`block h-auto w-full ${className}`}
+      // Scale to fit the box, anchored to the bottom, so a short box shrinks the bridge
+      // instead of cropping it.
+      preserveAspectRatio="xMidYMax meet"
+      className={`block ${className}`}
     >
       {/* stay cables (thin, drawn first so towers sit on top) */}
       <g strokeWidth={0.9} opacity={0.75}>

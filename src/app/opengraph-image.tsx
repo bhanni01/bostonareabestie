@@ -20,7 +20,7 @@ export default function OpengraphImage() {
           justifyContent: "space-between",
           padding: "72px 80px",
           background: BG,
-          backgroundImage: `repeating-linear-gradient(135deg, rgba(74,22,34,0.04) 0px, rgba(74,22,34,0.04) 1px, transparent 1px, transparent 8px)`,
+          backgroundImage: `repeating-linear-gradient(135deg, rgba(46,26,79,0.04) 0px, rgba(46,26,79,0.04) 1px, transparent 1px, transparent 8px)`,
           color: INK,
         }}
       >
