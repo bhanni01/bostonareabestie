@@ -7,7 +7,8 @@ vi.mock("@/lib/server/store", async (importOriginal) => {
   return { ...actual, saveLead: vi.fn(async () => {}), saveSignup: vi.fn(async () => {}) };
 });
 
-const { POST } = await import("@/app/api/signup/route");
+const route = await import("@/app/api/signup/route");
+const { POST } = route;
 const store = await import("@/lib/server/store");
 const saveSignup = vi.mocked(store.saveSignup);
 
@@ -31,7 +32,7 @@ const valid = () => ({
 let logs: ReturnType<typeof captureLogs>;
 beforeEach(() => {
   saveSignup.mockReset();
-  saveSignup.mockResolvedValue(undefined);
+  saveSignup.mockResolvedValue({ created: true });
   logs = captureLogs();
 });
 afterEach(() => logs.restore());
@@ -82,7 +83,6 @@ describe("POST /api/signup", () => {
     ["saturday", { saturday: "a".repeat(281) }],
     ["ageConfirmed", { ageConfirmed: false }],
     ["smsConsent", { smsConsent: "yes" }],
-    ["attribution", { attribution: { a: 1 } }],
   ])("400 with errors.%s", async (field, patch) => {
     const { res, body, text } = await call(jsonRequest(URL, { ...valid(), ...patch }));
     expect(res.status).toBe(400);
@@ -137,8 +137,8 @@ describe("POST /api/signup", () => {
     expect(res.status).toBe(200);
   });
 
-  it("honeypot `company` returns 200 and stores nothing", async () => {
-    const { res, body, text } = await call(jsonRequest(URL, { ...valid(), company: "Spam LLC" }));
+  it("honeypot `bestie_hp` returns 200 and stores nothing", async () => {
+    const { res, body, text } = await call(jsonRequest(URL, { ...valid(), bestie_hp: "Spam LLC" }));
     expect(res.status).toBe(200);
     expect(body).toEqual({ ok: true });
     expect(saveSignup).not.toHaveBeenCalled();
@@ -178,7 +178,7 @@ describe("POST /api/signup", () => {
   });
 
   it("500 on StoreWriteError, logs without PII", async () => {
-    saveSignup.mockRejectedValueOnce(new store.StoreWriteError("webhook", 502));
+    saveSignup.mockRejectedValueOnce(new store.StoreWriteError("webhook", 401));
     const { res, body, text } = await call(jsonRequest(URL, valid()));
     expect(res.status).toBe(500);
     expect(body).toEqual({ ok: false, reason: "server_error" });
@@ -191,5 +191,54 @@ describe("POST /api/signup", () => {
     const { res, text } = await call(jsonRequest(URL, valid()));
     expect(res.status).toBe(500);
     expectNoPii(text);
+  });
+
+  it("same 200 for an existing email; the stored profile is not overwritten", async () => {
+    const first = await call(jsonRequest(URL, valid()));
+    // The store reports the email already existed (insert ignored).
+    saveSignup.mockResolvedValueOnce({ created: false });
+    const attacker = await call(
+      jsonRequest(URL, { ...valid(), firstName: "Mallory", phone: "(212) 555-0199" }),
+    );
+    expect(attacker.res.status).toBe(200);
+    expect(attacker.text).toBe(first.text);
+    expect([...attacker.res.headers.keys()].sort()).toEqual([...first.res.headers.keys()].sort());
+    expect(logs.text()).toContain("signup_duplicate");
+    expectNoPii(attacker.text);
+  });
+
+  it("503 with Retry-After when Supabase is unreachable", async () => {
+    saveSignup.mockRejectedValueOnce(new store.StoreWriteError("supabase", undefined, "network"));
+    const { res, body } = await call(jsonRequest(URL, valid()));
+    expect(res.status).toBe(503);
+    expect(body).toEqual({ ok: false, reason: "unavailable" });
+    expect(res.headers.get("retry-after")).toBe("30");
+  });
+
+  it("saves a saturday answer with NUL/control chars stripped (Postgres would reject NUL)", async () => {
+    const { res } = await call(jsonRequest(URL, { ...valid(), saturday: "run\u0000 then\r\nbrunch\u0007 ☕" }));
+    expect(res.status).toBe(200);
+    expect(saveSignup.mock.calls[0]?.[0].saturday).toBe("run then\nbrunch ☕");
+  });
+
+  it("accepts 280 emoji (280 code points, like Postgres char_length), rejects 281", async () => {
+    expect((await call(jsonRequest(URL, { ...valid(), saturday: "😀".repeat(280) }))).res.status).toBe(200);
+    const over = await call(jsonRequest(URL, { ...valid(), saturday: "😀".repeat(281) }));
+    expect(over.res.status).toBe(400);
+    expect(Object.keys(over.body.errors as object)).toEqual(["saturday"]);
+  });
+
+  it("drops oversized attribution instead of blocking the signup", async () => {
+    const { res } = await call(jsonRequest(URL, { ...valid(), attribution: { fbclid: "a".repeat(500) } }));
+    expect(res.status).toBe(200);
+    expect(saveSignup.mock.calls[0]?.[0].attribution).toBeUndefined();
+  });
+
+  it.each(["GET", "HEAD", "PUT", "PATCH", "DELETE"] as const)("%s returns JSON 405 with Allow: POST", async (method) => {
+    const res = route[method](new Request(URL, { method }));
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ok: false, reason: "method_not_allowed" });
   });
 });

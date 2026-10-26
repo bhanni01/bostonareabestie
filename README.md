@@ -28,7 +28,7 @@ In dev with no storage configured, leads and signups are appended to `.data/lead
 | `npm run start` | Serve the build. `PORT=3100 npm run start` to pick a port. |
 | `npm run lint` | ESLint 9 flat config |
 | `npm run typecheck` | `next typegen && tsc --noEmit` (route types, then strict type check) |
-| `npm test` | Vitest unit tests in `tests/` (validators, rate limiter, store adapters, API routes) |
+| `npm test` | Vitest unit tests in `tests/` (validators, text cleanup, attribution, client IP, rate limiter, store adapters, API routes, keepalive cron) |
 | `npm run test:watch` | Vitest in watch mode |
 
 API smoke test against a running server: `bash .claude/skills/landing-page-qa/api-matrix.sh`
@@ -48,23 +48,44 @@ never put a secret behind that prefix. The full annotated list is in `.env.examp
 | `NEXT_PUBLIC_TERMS_URL` | public | `/legal/terms` | Footer link |
 | `NEXT_PUBLIC_PRIVACY_URL` | public | `/legal/privacy` | Footer link |
 | `NEXT_PUBLIC_COOKIES_URL` | public | `/legal/cookies` | Footer link |
-| `SUPABASE_URL` | server | none | Supabase project URL (storage option 1) |
+| `SUPABASE_URL` | server | none | Supabase project URL (storage option 1). A pasted `/rest/v1` path is stripped. |
 | `SUPABASE_SERVICE_ROLE_KEY` | server, secret | none | Service role key. Bypasses RLS: server only. |
 | `SIGNUP_WEBHOOK_URL` | server | none | Webhook endpoint (storage option 2) |
 | `SIGNUP_WEBHOOK_SECRET` | server, secret | none | Signs webhook bodies with HMAC-SHA256 |
+| `CRON_SECRET` | server, secret | none | Bearer token Vercel Cron sends to `/api/cron/keepalive`. 16+ chars, or the route answers 503. |
+| `LEADS_RETENTION_MODE` | server | dry run | `delete` lets the cron delete stale leads. Anything else only counts them. |
+| `VERCEL` | set by Vercel | none | Don't set it yourself. `1` makes the app trust `x-vercel-forwarded-for` and send `upgrade-insecure-requests`. |
+
+Public env vars fall back to their default when unset **or empty** (`src/config/site.ts` uses `||`).
 
 ## Storage
 
 `src/lib/server/store.ts` picks one adapter per request, first match wins:
 
-1. **Supabase**: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. Upserts into `leads` and
-   `signups` over the REST API (plain `fetch`, no SDK), keyed on `email`.
+1. **Supabase**: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. Inserts into `leads` and
+   `signups` over the REST API (plain `fetch`, no SDK).
 2. **Webhook**: `SIGNUP_WEBHOOK_URL` set. POSTs `{"type":"lead"|"signup","data":{...}}`. With
    `SIGNUP_WEBHOOK_SECRET`, adds `X-Bestie-Timestamp` and
    `X-Bestie-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>")`.
 3. **Local file**: nothing set and not production. Appends JSON lines under `.data/`.
 
-Table schema and how to verify webhook signatures: [docs/DATABASE.md](docs/DATABASE.md).
+**Writes are insert-only.** Supabase calls use `?on_conflict=email` with
+`Prefer: resolution=ignore-duplicates,return=representation`, so the first row for an email wins and a
+repeat is a no-op (a 409 / `23505` counts as a duplicate too). Emails aren't verified, so an upsert
+would let anyone overwrite another person's profile by typing their address. The API answers the same
+`200 {"ok":true}` for new and repeat emails and logs `lead_duplicate` / `signup_duplicate` (domain
+only). A person who wants to change their profile emails the contact address, and the owner runs the
+manual SQL in [docs/DATABASE.md](docs/DATABASE.md#account-deletion-and-edits-manual).
+
+Every stored string goes through `cleanText` in `src/lib/text.ts` (NFC, no control characters, no lone
+surrogates). Lengths are counted in code points, the same unit as Postgres `char_length()`.
+
+Each request has an 8s timeout. Supabase calls retry once after 250ms on a network error only (the
+insert is idempotent). Timeouts, network failures and upstream 5xx (a paused project looks like this)
+return **503** with `Retry-After: 30`. Other provider errors (bad key, schema drift) return **500**.
+The webhook is never retried.
+
+Table schema, retention function and webhook verification: [docs/DATABASE.md](docs/DATABASE.md).
 
 ### Production without a store
 
@@ -75,19 +96,49 @@ shows "signups are paused for a moment". This is on purpose: a serverless filesy
 
 ## API
 
-Both routes take JSON only and answer with JSON and `Cache-Control: no-store`.
+`POST /api/enroll` and `POST /api/signup` take JSON only (`Content-Type: application/json`, exactly,
+with an optional UTF-8 charset; `text/plain; x=application/json` is refused). Every response is JSON
+with `Cache-Control: no-store`.
 
 | Status | Meaning |
 | --- | --- |
-| 200 | Saved (also returned when the hidden `company` honeypot is filled, with nothing saved) |
+| 200 | Saved, **or** the email was already there (nothing changed), **or** the hidden `bestie_hp` honeypot was filled (nothing saved). Same body for all three. |
 | 400 | Bad JSON, or validation failed (`reason` on enroll, per-field `errors` on signup) |
+| 405 | Any other method. JSON `{"ok":false,"reason":"method_not_allowed"}` with `Allow: POST`. |
 | 413 | Body over 4KB (enroll) or 8KB (signup) |
 | 415 | Content type is not `application/json` |
 | 429 | Rate limited, with `Retry-After`. Enroll: 5 per minute per IP. Signup: 3 valid submissions per minute per IP. |
-| 503 | No store configured in production |
-| 500 | The store write failed |
+| 503 | No store configured, or the store timed out / was unreachable / returned 5xx. `Retry-After: 30`. |
+| 500 | The store rejected the write for another reason |
+
+`GET /api/cron/keepalive` (Vercel Cron only): 401 without `Authorization: Bearer $CRON_SECRET`,
+503 if `CRON_SECRET` is unset or under 16 chars, 405 with `Allow: GET` for other methods.
 
 Logs are one JSON line per event and carry the email domain, never the full email, phone or IP.
+
+## Rate limiting
+
+The limiter in `src/lib/server/rate-limit.ts` keeps counters in memory, per serverless instance, so
+a cold start resets them. The key comes from `src/lib/server/client-ip.ts`:
+
+- **On Vercel** (`VERCEL=1`): `x-vercel-forwarded-for`, then `x-real-ip`, then the first
+  `x-forwarded-for` hop. Vercel's edge overwrites all three, so clients can't spoof them.
+- **Self-hosted**: `x-real-ip`, then the **last** `x-forwarded-for` hop (the one your proxy appended).
+  Put `next start` behind a proxy that sets `X-Real-IP $remote_addr`. Exposed directly, every header
+  is client-controlled and the limiter is advisory.
+- IPv6 addresses are keyed by their /64, so one machine can't rotate addresses to dodge the limit.
+
+The IP is only an in-memory key. It is never stored or logged. If abuse shows up, implement the same
+`RateLimiter` interface on Upstash Redis and export it as `enrollLimiter` / `signupLimiter`; the
+routes don't change.
+
+## Keepalive cron and lead retention
+
+`vercel.json` schedules `GET /api/cron/keepalive` daily at 09:00 UTC. It does one cheap Supabase read
+so the free project doesn't pause after about 7 idle days, then calls the `purge_stale_leads` RPC:
+leads older than 12 months that never became signups are counted (dry run, the default) or deleted
+(`LEADS_RETENTION_MODE=delete`). It logs `lead_retention` with the mode and count, never emails. If
+the function doesn't exist yet, it logs `lead_retention_failed` and the keepalive still returns 200.
 
 ## Deploy on Vercel
 
@@ -95,15 +146,15 @@ Logs are one JSON line per event and carry the email domain, never the full emai
 2. Set `NEXT_PUBLIC_SITE_URL` to the production origin, plus one storage option
    (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, or `SIGNUP_WEBHOOK_URL` + `SIGNUP_WEBHOOK_SECRET`).
    Without one, the API returns 503.
-3. `NEXT_PUBLIC_*` changes need a redeploy, since they are baked in at build time. Server vars are
-   read per request.
+3. Follow the **owner deploy checklist** in
+   [docs/DATABASE.md](docs/DATABASE.md#deploy-checklist-owner): add `CRON_SECRET` (Production),
+   run the retention SQL, check a dry run in the logs, then set `LEADS_RETENTION_MODE=delete`.
+4. `NEXT_PUBLIC_*` changes need a redeploy, since they are baked in at build time. Server vars are
+   read per request, but Vercel only hands new values to new deployments, so redeploy after any change.
 
-**Rate limiting is per instance.** The limiter in `src/lib/server/rate-limit.ts` keeps counters in
-memory, so each serverless instance has its own and a cold start resets them. That is fine for one
-box or light traffic. For real multi-instance traffic, implement the same `RateLimiter` interface on
-Upstash Redis (or any shared store) and export it as `enrollLimiter` / `signupLimiter`; the routes
-don't change. The client IP comes from the first `x-forwarded-for` hop, which Vercel sets. On a host
-that passes client headers through untouched, put a proxy in front that overwrites it.
+Security headers live in `next.config.ts`: CSP (plus `upgrade-insecure-requests` on Vercel), HSTS,
+`X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, `nosniff`, a strict
+`Referrer-Policy` and a locked-down `Permissions-Policy`.
 
 ## Project structure
 
@@ -115,19 +166,24 @@ src/
     welcome/               done page, noindex
     api/enroll/route.ts    step 1: save the email as a lead
     api/signup/route.ts    step 2: save the full profile
+    api/cron/keepalive/    daily Supabase ping + stale-lead retention (vercel.json)
     careers/, legal/[doc]/ footer pages
     icon.tsx, apple-icon.tsx, opengraph-image.tsx, manifest.ts, robots.ts, sitemap.ts
     globals.css            Tailwind import, --bestie-* tokens, @theme inline, @utility glass-card
   components/landing/      landing sections; email-form.tsx and site-header.tsx are the client leaves
   config/site.ts           brand, URLs, UTM defaults, public env flags (rebrand here)
   content/landing.ts       all user-facing copy, neighborhoods, bestie types
+  content/legal.ts         terms, privacy and cookie policies rendered by legal/[doc]
   lib/
     email.ts               checkWorkEmail, detectSchool (shared by forms and routes)
     signup-schema.ts       validateSignup, phone normalization (shared)
+    text.ts                cleanText, charLength, truncate (code points, shared)
+    honeypot.ts            HONEYPOT_FIELD ("bestie_hp"), isHoneypotHit (shared)
     analytics.ts, attribution.ts
-    server/                server-only: client-ip, read-json, rate-limit, store
+    server/                server-only: client-ip, cron-auth, http (reply, JSON 405), read-json, rate-limit, store
 tests/                     Vitest unit tests
-docs/                      DATABASE.md, REA-FINDINGS.md
+docs/                      DATABASE.md (schema, retention SQL, deploy checklist), REA-FINDINGS.md
+vercel.json                cron schedule for /api/cron/keepalive
 ```
 
 ## Reference site

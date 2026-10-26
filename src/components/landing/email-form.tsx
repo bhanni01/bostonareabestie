@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { site } from "@/config/site";
 import { emailFormCopy } from "@/content/landing";
@@ -32,7 +32,6 @@ export function EmailForm({ placement }: { placement: Placement }) {
   const inputId = `${placement}-email`;
   const errorId = `${placement}-email-error`;
 
-  const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,8 +54,7 @@ export function EmailForm({ placement }: { placement: Placement }) {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    setValue(e.target.value);
+  function handleChange() {
     if (error) setError(null);
   }
 
@@ -64,7 +62,7 @@ export function EmailForm({ placement }: { placement: Placement }) {
     e.preventDefault();
     if (submittingRef.current) return;
 
-    const result = checkWorkEmail(value);
+    const result = checkWorkEmail(inputRef.current?.value ?? "");
     if (!result.ok) {
       setError(
         result.reason === "consumer_domain"
@@ -93,7 +91,7 @@ export function EmailForm({ placement }: { placement: Placement }) {
         email,
         referrer: document.referrer || null,
         attribution: getAttribution(),
-        company: honeypotRef.current?.value ?? "",
+        bestie_hp: honeypotRef.current?.value ?? "",
       }),
       keepalive: true,
     }).catch(() => {});
@@ -119,8 +117,14 @@ export function EmailForm({ placement }: { placement: Placement }) {
           lifted ? "z-40" : ""
         }`}
       >
+        {/*
+          action/method only matter before hydration (slow phones): a native submit then goes
+          straight to the signup page with the email, which is where we were headed anyway.
+        */}
         <form
           noValidate
+          action={site.signupPath}
+          method="get"
           onSubmit={handleSubmit}
           // Over the dark overlay, frosted glass turns murky grey; go solid paper instead.
           className={`glass-card flex flex-col rounded-[32px] p-4 ${lifted ? "bg-bestie-paper!" : ""}`}
@@ -136,7 +140,7 @@ export function EmailForm({ placement }: { placement: Placement }) {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              value={value}
+              // Uncontrolled on purpose: hydration would wipe text typed before it finished.
               onChange={handleChange}
               onFocus={onFocus}
               onBlur={onBlur}
@@ -148,11 +152,11 @@ export function EmailForm({ placement }: { placement: Placement }) {
             />
           </div>
 
-          {/* Honeypot: real people never see or fill this. */}
+          {/* Honeypot: real people never see or fill this. Not "company": browsers autofill that. */}
           <input
             ref={honeypotRef}
             type="text"
-            name="company"
+            name="bestie_hp"
             tabIndex={-1}
             aria-hidden="true"
             autoComplete="off"
@@ -175,6 +179,11 @@ export function EmailForm({ placement }: { placement: Placement }) {
           <button
             type="submit"
             disabled={submitting}
+            // While lifted, a tap here would blur the input first, drop the lift and move the
+            // button out from under the finger. Keeping focus keeps the layout still.
+            onMouseDown={(e) => {
+              if (lifted) e.preventDefault();
+            }}
             className="mt-3 h-[46px] w-full rounded-[16px] bg-bestie-accent px-4 font-bold text-bestie-ink transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-ink active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 motion-reduce:transition-none"
           >
             {submitting ? emailFormCopy.submittingLabel : emailFormCopy.submitLabel}

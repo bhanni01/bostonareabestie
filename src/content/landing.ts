@@ -37,7 +37,7 @@ export const howItWorks = {
   steps: [
     {
       title: "sign up with your work or school email",
-      body: "it's how we know you're real. then a quick live selfie check and you're in.",
+      body: "it's how we know you're real. then we text you a link for a quick live selfie check and you're in.",
     },
     {
       title: "tell us what kind of friend you want",
@@ -63,11 +63,11 @@ export const faq = {
     },
     {
       q: "why do you need my work email?",
-      a: "signing in with your work email is how we keep everyone here real. we never email your coworkers. students can use their school email.",
+      a: "signing up with your work email is how we keep everyone here real. we never email your coworkers. students can use their school email.",
     },
     {
       q: "what's the selfie check?",
-      a: "a quick live selfie that we check against your photos, so we know it's really you. we only keep the result. we never store a face template or the selfie itself.",
+      a: "after you sign up, we text you a link for a quick live selfie. our verification partner checks that you're a real, live person, and we only keep the result: passed or not. we never store the selfie or a face template.",
     },
     {
       q: "is this a dating app?",
@@ -130,4 +130,73 @@ export const careersPage = {
 
 export const a11yCopy = {
   skipLink: "skip to content",
+} as const;
+
+export const signupPage = {
+  title: "tell us about your kind of bestie",
+  kicker: "step 2 of 2",
+  heading: "tell us about your kind of bestie",
+  intro: "takes about a minute. we use this to pick your wednesday intros.",
+  homeLabel: "home",
+  form: {
+    emailLabel: "work or school email",
+    emailPlaceholder: "you@work.com or you@school.edu",
+    changeEmail: "change",
+    changeEmailSr: " email",
+    firstNameLabel: "first name",
+    phoneLabel: "mobile number",
+    phonePlaceholder: "(617) 555-0123",
+    phoneHint: "us numbers only. intros arrive by text.",
+    meetLegend: "who do you want to meet?",
+    neighborhoodLabel: "your neighborhood",
+    neighborhoodPlaceholder: "pick one",
+    typesLegend: "what kind of bestie?",
+    typesPicked: "picked",
+    saturdayLabel: "how do you spend a saturday?",
+    saturdayPlaceholder: "farmers market in copley, then a long walk on the esplanade…",
+    ageLabel: "i'm 18 or older",
+    smsLabel: (brand: string) =>
+      `text me intros and account messages from ${brand}. message frequency varies; msg & data rates may apply. reply STOP to opt out, HELP for help.`,
+    assentBefore: "by tapping “find my bestie” you agree to our",
+    assentTerms: "terms of service",
+    assentMiddle: ", including binding arbitration, and our",
+    assentPrivacy: "privacy policy",
+    submitLabel: "find my bestie",
+    submittingLabel: "saving…",
+    saturdayOver: (over: number) => `${over} over. trim it a little?`,
+    errors: {
+      rateLimited: (seconds: number | null) =>
+        seconds === null
+          ? "whoa, that's a lot of tries. take a breather and try again in a minute."
+          : seconds < 60
+            ? `whoa, that's a lot of tries. give it ${seconds} seconds, then try again.`
+            : `whoa, that's a lot of tries. give it ${Math.ceil(seconds / 60)} min, then try again.`,
+      unavailable: "we're having trouble saving right now. your answers are still here, try again in a minute.",
+      server: "something broke on our end. your answers are still here, so give it another try.",
+      network: "we couldn't reach the server. check your connection and try again.",
+      tooLarge: "that's a lot of words. trim your saturday answer and try again.",
+      check: "something in the form needs a look. check it and try again.",
+    },
+  },
+} as const;
+
+export const welcomePage = {
+  title: "you're in!",
+  heading: "you're in!",
+  intro: "thanks for signing up. here's what happens next.",
+  steps: [
+    {
+      title: "watch for a text",
+      body: "we'll send a link for your quick live selfie check. it takes about 30 seconds.",
+    },
+    {
+      title: "bestie wednesday",
+      body: "intros go out by text on wednesdays, to someone who'd pick you too.",
+    },
+    {
+      title: "say hi",
+      body: "reply to the intro and make a plan. coffee, a run, a sox game. your call.",
+    },
+  ],
+  homeLabel: "back home",
 } as const;

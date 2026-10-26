@@ -6,10 +6,15 @@ import path from "node:path";
 import type { SignupData } from "@/lib/signup-schema";
 
 // Storage adapter, picked from env in this order:
-//   1. SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY -> Supabase REST upsert
+//   1. SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY -> Supabase REST insert-only
 //   2. SIGNUP_WEBHOOK_URL (+ SIGNUP_WEBHOOK_SECRET) -> signed JSON POST
 //   3. development only -> JSON lines in .data/*.jsonl
 // In production with none configured, saves throw StoreUnavailableError (503).
+//
+// Writes are insert-only: the first row for an email wins and a repeat is a
+// silent no-op. Emails aren't verified, so an upsert would let anyone overwrite
+// someone else's profile by typing their address. Routes answer 200 either way,
+// so the API never reveals who has signed up.
 
 export type Lead = {
   email: string;
@@ -26,10 +31,16 @@ export type Signup = SignupData & {
   createdAt: string;
 };
 
+/**
+ * created: true for a new row, false when the email already existed (ignored),
+ * null when the adapter can't tell (webhook, file).
+ */
+export type SaveResult = { created: boolean | null };
+
 export interface Store {
   readonly kind: "supabase" | "webhook" | "file";
-  saveLead(lead: Lead): Promise<void>;
-  saveSignup(signup: Signup): Promise<void>;
+  saveLead(lead: Lead): Promise<SaveResult>;
+  saveSignup(signup: Signup): Promise<SaveResult>;
 }
 
 /** No adapter is configured (production without env). Routes map this to 503. */
@@ -40,18 +51,37 @@ export class StoreUnavailableError extends Error {
   }
 }
 
-/** The adapter is configured but the write failed. Routes map this to 500/502. */
+/**
+ * The adapter is configured but the request failed. `providerCode` is the
+ * PostgREST/Postgres code, or "timeout" / "network" when no response came back.
+ */
 export class StoreWriteError extends Error {
   constructor(
     readonly adapter: Store["kind"],
     readonly status?: number,
-    /** Provider error code and message, safe to log (never row values). */
+    /** Provider error code, or "timeout" / "network". Safe to log. */
     readonly providerCode?: string,
+    /** Provider message with quoted values and anything after ": " removed. Safe to log. */
     readonly providerMessage?: string,
   ) {
-    super(`Store write failed (${adapter}${status ? ` ${status}` : ""})`);
+    super(`Store write failed (${adapter}${status ? ` ${status}` : ""}${providerCode ? ` ${providerCode}` : ""})`);
     this.name = "StoreWriteError";
   }
+}
+
+/**
+ * Status a route should answer for a failed save. 503 when the store is missing or
+ * unreachable (timeout, network, upstream 5xx: a paused Supabase project looks like
+ * this), so the form shows "try again soon". 500 for everything else (bad key,
+ * schema mismatch), which is our bug.
+ */
+export function storeFailureStatus(err: unknown): 500 | 503 {
+  if (err instanceof StoreUnavailableError) return 503;
+  if (err instanceof StoreWriteError) {
+    if (err.providerCode === "timeout" || err.providerCode === "network") return 503;
+    if (err.status !== undefined && err.status >= 500) return 503;
+  }
+  return 500;
 }
 
 /** Log-safe fields describing a failed write, for the routes' error logs. */
@@ -79,6 +109,55 @@ export function logServer(level: LogLevel, event: string, fields: Record<string,
 }
 
 const TIMEOUT_MS = 8000;
+const RETRY_DELAY_MS = 250;
+
+/**
+ * Postgres messages are mostly safe ('duplicate key value violates unique constraint
+ * "leads_email_key"') but some quote the bad value ('malformed array literal: "..."',
+ * 'invalid input syntax for type json: ...'). Keep the part before ": ", keep quoted
+ * identifiers, and redact any other quoted text, emails and long digit runs.
+ */
+export function redactProviderMessage(message: string): string {
+  const head = message.split(": ")[0] ?? "";
+  return head
+    .replace(/"([^"]*)"/g, (all, inner: string) => (/^[a-z_][a-z0-9_]*$/.test(inner) ? all : '"[redacted]"'))
+    .replace(/'([^']*)'/g, (all, inner: string) => (/^[a-z_][a-z0-9_.]*$/.test(inner) ? all : "'[redacted]'"))
+    .replace(/\S+@\S+/g, "[redacted]")
+    .replace(/\d{5,}/g, "[redacted]")
+    .slice(0, 200);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * fetch with a per-attempt timeout. A network error (fetch rejects with TypeError:
+ * DNS, reset, refused) is retried once when `retryNetwork` is set, which is only
+ * safe for idempotent calls (insert-ignore, reads). Timeouts are not retried: the
+ * request may still land, and a second 8s wait would outlast the user's patience.
+ */
+async function send(
+  adapter: Store["kind"],
+  url: string,
+  init: RequestInit,
+  retryNetwork: boolean,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      const kind = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
+      if (kind === "network" && retryNetwork && attempt === 0) {
+        logServer("warn", "store_retry", { adapter });
+        await sleep(RETRY_DELAY_MS);
+        continue;
+      }
+      throw new StoreWriteError(adapter, undefined, kind);
+    }
+  }
+}
 
 // ---- Supabase ---------------------------------------------------------------
 
@@ -125,43 +204,96 @@ export function supabaseRoot(raw: string): string {
   }
 }
 
-function supabaseStore(baseUrl: string, serviceKey: string): Store {
-  const root = supabaseRoot(baseUrl);
-  async function upsert(table: "leads" | "signups", row: Record<string, unknown>) {
-    const res = await fetch(`${root}/rest/v1/${table}?on_conflict=email`, {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=minimal",
-      },
-      body: JSON.stringify(row),
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      // PostgREST errors look like {code, message, details, hint}. `details` can echo row
-      // values (e.g. the email on a unique violation), so only code and message are kept.
-      let code: string | undefined;
-      let message: string | undefined;
-      try {
-        const body: unknown = await res.json();
-        if (body && typeof body === "object") {
-          const b = body as Record<string, unknown>;
-          if (typeof b.code === "string") code = b.code.slice(0, 40);
-          if (typeof b.message === "string") message = b.message.slice(0, 200);
-        }
-      } catch {
-        // Non-JSON error body: status alone is enough.
-      }
-      throw new StoreWriteError("supabase", res.status, code, message);
+/** PostgREST errors look like {code, message, details, hint}. `details` can echo row values, so it is dropped. */
+async function providerError(res: Response): Promise<{ code?: string; message?: string }> {
+  try {
+    const body: unknown = await res.json();
+    if (body && typeof body === "object") {
+      const b = body as Record<string, unknown>;
+      return {
+        code: typeof b.code === "string" ? b.code.slice(0, 40) : undefined,
+        message: typeof b.message === "string" ? redactProviderMessage(b.message) : undefined,
+      };
     }
+  } catch {
+    // Non-JSON error body: status alone is enough.
   }
+  return {};
+}
+
+export type RetentionResult = { mode: "dry_run" | "delete"; count: number };
+
+function supabaseStore(baseUrl: string, serviceKey: string) {
+  const root = supabaseRoot(baseUrl);
+  const auth = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+
+  // INSERT ... ON CONFLICT (email) DO NOTHING. With return=representation and
+  // select=id, PostgREST answers 201 [{"id":..}] for a new row and 201 [] for an
+  // ignored duplicate. A 409 / 23505 (e.g. a unique index on another column, or a
+  // race) is treated as a duplicate too, never as an error.
+  async function insertIgnore(table: "leads" | "signups", row: Record<string, unknown>): Promise<SaveResult> {
+    const res = await send(
+      "supabase",
+      `${root}/rest/v1/${table}?on_conflict=email&select=id`,
+      {
+        method: "POST",
+        headers: {
+          ...auth,
+          "Content-Type": "application/json",
+          Prefer: "resolution=ignore-duplicates,return=representation",
+        },
+        body: JSON.stringify(row),
+      },
+      true,
+    );
+    if (res.ok) {
+      const body: unknown = await res.json().catch(() => null);
+      return { created: Array.isArray(body) ? body.length > 0 : null };
+    }
+    const { code, message } = await providerError(res);
+    if (res.status === 409 && (code === "23505" || code === undefined)) return { created: false };
+    throw new StoreWriteError("supabase", res.status, code, message);
+  }
+
   return {
-    kind: "supabase",
-    saveLead: (lead) => upsert("leads", leadRow(lead)),
-    saveSignup: (signup) => upsert("signups", signupRow(signup)),
+    kind: "supabase" as const,
+    saveLead: (lead: Lead) => insertIgnore("leads", leadRow(lead)),
+    saveSignup: (signup: Signup) => insertIgnore("signups", signupRow(signup)),
+
+    /** Cheapest authenticated read: one id from leads. Counts as project activity. */
+    async ping(): Promise<void> {
+      const res = await send(
+        "supabase",
+        `${root}/rest/v1/leads?select=id&limit=1`,
+        { method: "GET", headers: auth },
+        true,
+      );
+      if (!res.ok) {
+        const { code, message } = await providerError(res);
+        throw new StoreWriteError("supabase", res.status, code, message);
+      }
+    },
+
+    /** Calls public.purge_stale_leads (docs/DATABASE.md). Returns a row count, never emails. */
+    async purgeStaleLeads(dryRun: boolean): Promise<RetentionResult> {
+      const res = await send(
+        "supabase",
+        `${root}/rest/v1/rpc/purge_stale_leads`,
+        {
+          method: "POST",
+          headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ dry_run: dryRun }),
+        },
+        dryRun, // a dry run is a read, safe to retry
+      );
+      if (!res.ok) {
+        const { code, message } = await providerError(res);
+        throw new StoreWriteError("supabase", res.status, code, message);
+      }
+      const body: unknown = await res.json().catch(() => null);
+      const count = typeof body === "number" ? body : Number(body);
+      return { mode: dryRun ? "dry_run" : "delete", count: Number.isFinite(count) ? count : 0 };
+    },
   };
 }
 
@@ -181,14 +313,11 @@ function webhookStore(url: string, secret: string | undefined): Store {
       const sig = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
       headers["X-Bestie-Signature"] = `sha256=${sig}`;
     }
-    const res = await fetch(url, {
-      method: "POST",
-      headers,
-      body,
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    // No retry: we can't assume the receiver dedupes. It should treat a repeat email
+    // as a no-op, like the Supabase adapter does.
+    const res = await send("webhook", url, { method: "POST", headers, body }, false);
     if (!res.ok) throw new StoreWriteError("webhook", res.status);
+    return { created: null };
   }
   return {
     kind: "webhook",
@@ -201,13 +330,14 @@ function webhookStore(url: string, secret: string | undefined): Store {
 
 function fileStore(): Store {
   const dir = path.join(process.cwd(), ".data");
-  async function append(file: string, record: Lead | Signup) {
+  async function append(file: string, record: Lead | Signup): Promise<SaveResult> {
     try {
       await mkdir(dir, { recursive: true });
       await appendFile(path.join(dir, file), `${JSON.stringify(record)}\n`, "utf8");
     } catch {
       throw new StoreWriteError("file");
     }
+    return { created: null };
   }
   return {
     kind: "file",
@@ -225,9 +355,8 @@ function env(name: string): string | undefined {
 
 /** Returns the configured store, or throws StoreUnavailableError. */
 export function getStore(): Store {
-  const supabaseUrl = env("SUPABASE_URL");
-  const supabaseKey = env("SUPABASE_SERVICE_ROLE_KEY");
-  if (supabaseUrl && supabaseKey) return supabaseStore(supabaseUrl, supabaseKey);
+  const supabase = getSupabaseStore();
+  if (supabase) return supabase;
 
   const webhookUrl = env("SIGNUP_WEBHOOK_URL");
   if (webhookUrl) return webhookStore(webhookUrl, env("SIGNUP_WEBHOOK_SECRET"));
@@ -240,10 +369,19 @@ export function getStore(): Store {
   throw new StoreUnavailableError();
 }
 
-export async function saveLead(lead: Lead): Promise<void> {
-  await getStore().saveLead(lead);
+type SupabaseStore = ReturnType<typeof supabaseStore>;
+
+export async function saveLead(lead: Lead): Promise<SaveResult> {
+  return getStore().saveLead(lead);
 }
 
-export async function saveSignup(signup: Signup): Promise<void> {
-  await getStore().saveSignup(signup);
+export async function saveSignup(signup: Signup): Promise<SaveResult> {
+  return getStore().saveSignup(signup);
+}
+
+/** The Supabase adapter if configured, else null. Used by the keepalive cron. */
+export function getSupabaseStore(): SupabaseStore | null {
+  const url = env("SUPABASE_URL");
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  return url && key ? supabaseStore(url, key) : null;
 }

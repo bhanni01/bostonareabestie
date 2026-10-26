@@ -3,7 +3,14 @@
 // On touch devices, focusing the email input dims the page and slides the form
 // above the on-screen keyboard using the visualViewport API.
 
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type FocusEvent,
+  type RefObject,
+} from "react";
 
 const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 const GAP_PX = 12;
@@ -23,7 +30,15 @@ export function useKeyboardLift({ wrapperRef, inputRef }: Options) {
     if (window.matchMedia(TOUCH_QUERY).matches) setLifted(true);
   }, []);
 
-  const onBlur = useCallback(() => setLifted(false), []);
+  const onBlur = useCallback(
+    (e: FocusEvent<HTMLElement>) => {
+      // Focus moving to the submit button (Android focuses buttons on tap) is not a dismissal.
+      const next = e.relatedTarget;
+      if (next instanceof Node && wrapperRef.current?.contains(next)) return;
+      setLifted(false);
+    },
+    [wrapperRef],
+  );
 
   const dismiss = useCallback(() => {
     inputRef.current?.blur();

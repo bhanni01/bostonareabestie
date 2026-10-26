@@ -88,12 +88,24 @@ describe("validateSignup", () => {
   });
 
   describe("firstName", () => {
-    it.each(["", "   ", 42, null])("requires a name (%j)", (firstName) => {
+    it.each(["", "   ", 42, null, "\u200b\u200b", "\u0000", " \t\n ", "...", "😀"])("requires a name (%j)", (firstName) => {
       expect(errorsFor({ ...valid(), firstName }).firstName).toBeDefined();
     });
     it("caps length", () => {
       expect(errorsFor({ ...valid(), firstName: "a".repeat(LIMITS.firstNameMax + 1) }).firstName).toMatch(/under/);
       expect(validateSignup({ ...valid(), firstName: "a".repeat(LIMITS.firstNameMax) }).ok).toBe(true);
+    });
+    it("counts code points like Postgres char_length (40 accented letters fit)", () => {
+      // "é" as e + combining accent is 2 code points; NFC makes it 1.
+      const r = validateSignup({ ...valid(), firstName: "e\u0301".repeat(LIMITS.firstNameMax) });
+      expect(r.ok && r.data.firstName).toBe("\u00e9".repeat(LIMITS.firstNameMax));
+    });
+    it("strips control characters and collapses whitespace", () => {
+      const r = validateSignup({ ...valid(), firstName: " Zoë\u0000\n  Ana " });
+      expect(r.ok && r.data.firstName).toBe("Zoë Ana");
+    });
+    it.each(["José", "Nguyễn", "李", "O'Brien", "Anne-Marie", "Siobhán"])("accepts %s", (firstName) => {
+      expect(validateSignup({ ...valid(), firstName }).ok).toBe(true);
     });
   });
 
@@ -107,14 +119,23 @@ describe("validateSignup", () => {
   });
 
   describe("phone", () => {
-    it.each(["+1 617 555 0100", "1-617-555-0100", "617.555.0100"])("accepts %j", (phone) => {
+    it.each(["+1 617 555 0100", "1-617-555-0100", "617.555.0100", "+1 (617) 555-0100", "６１７５５５０１００", " 617 555 0100\t"])("accepts %j", (phone) => {
       const r = validateSignup({ ...valid(), phone });
       expect(r.ok && r.data.phone).toBe("+16175550100");
     });
     it.each(["", "  ", undefined, 6175550100])("requires a phone (%j)", (phone) => {
       expect(errorsFor({ ...valid(), phone }).phone).toMatch(/add your mobile/);
     });
-    it.each(["555-0100", "617-555-CALL", "letters only"])("rejects invalid %j", (phone) => {
+    it.each([
+      "555-0100",
+      "617-555-CALL",
+      "letters only",
+      "617-555-0100 ext 12", // extensions can't receive texts
+      "+44 20 7946 0958",
+      "+1 017 555 0100", // area code can't start with 0/1
+      "617 155 0100", // exchange can't start with 0/1
+      "6".repeat(41),
+    ])("rejects invalid %j", (phone) => {
       expect(errorsFor({ ...valid(), phone }).phone).toMatch(/10-digit/);
     });
   });
@@ -205,8 +226,10 @@ describe("validateSignup", () => {
       ["too many keys", Object.fromEntries(Array.from({ length: LIMITS.attributionKeysMax + 1 }, (_, i) => [`k${i}`, "v"]))],
       ["value too long", { utm_source: "a".repeat(LIMITS.attributionValueMax + 1) }],
       ["key too long", { ["k".repeat(LIMITS.attributionKeyMax + 1)]: "v" }],
-    ])("rejects %s", (_name, attribution) => {
-      expect(errorsFor({ ...valid(), attribution }).attribution).toBeDefined();
+    ])("drops %s without blocking the signup", (_name, attribution) => {
+      const r = validateSignup({ ...valid(), attribution });
+      expect(r.ok).toBe(true);
+      expect(r.ok && "attribution" in r.data).toBe(false);
     });
     it("accepts the limits exactly", () => {
       const max = Object.fromEntries(

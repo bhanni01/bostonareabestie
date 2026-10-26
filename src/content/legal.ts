@@ -51,7 +51,7 @@ const terms: LegalDoc = {
         "You sign up with a work or school email address. We may ask you to confirm that you control that address and to complete a live selfie check so we can confirm you are a real person. You agree to:",
         {
           list: [
-            "give accurate, current and complete information, and keep it up to date;",
+            "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
             "use only your own email address, phone number and photos;",
             "keep one account per person and not share, sell or transfer it; and",
             "tell us right away at " + email + " if you think someone else is using your account.",
@@ -72,10 +72,10 @@ const terms: LegalDoc = {
       id: "texts",
       heading: "4. text messages",
       blocks: [
-        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions, verification codes, account notices and occasional product updates. Messages may be sent using automated technology.`,
+        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions, your selfie-check link and other account messages. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
         {
           list: [
-            "Message frequency varies. Most members receive a few messages a week.",
+            "Message frequency varies.",
             "Message and data rates may apply, based on your mobile plan.",
             "Reply STOP at any time to stop receiving messages. We will send one message confirming that you have opted out. Because introductions are sent by text, opting out means you will not receive new introductions.",
             "Reply HELP for help, or email " + email + ".",
@@ -236,7 +236,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Email address: your work or school email, used to confirm you are a real person and to contact you about your account. We never email your coworkers or classmates.",
-            "Mobile phone number: used to text you introductions, codes and account messages.",
+            "Mobile phone number: used to text you introductions, your selfie-check link and account messages.",
             "First name: shown to members you are introduced to.",
             "Neighborhood: used to suggest friends near you.",
             "Friend preferences: who you would like to meet, the kinds of friends you are looking for, and your optional answer about how you spend a Saturday.",
@@ -247,9 +247,9 @@ const privacy: LegalDoc = {
         "Information collected automatically:",
         {
           list: [
-            "Campaign information: if you arrive from an ad or a tracked link, the campaign parameters in the address (utm_source, utm_medium, utm_campaign, utm_content, utm_term) and ad click identifiers (gclid, gbraid, wbraid, fbclid, ttclid, sccid). These are kept in your browser's local storage and sent with your sign-up so we can tell which campaigns bring people in.",
+            "Campaign information: if you arrive from an ad or a tracked link, the campaign parameters in the address (utm_source, utm_medium, utm_campaign, utm_content, utm_term) and ad click identifiers (gclid, gbraid, wbraid, fbclid, ttclid, sccid). These are kept in your browser's local storage and sent to us when you submit your email and when you sign up, so we can tell which campaigns bring people in.",
             "The page that referred you to us, and your browser's user-agent string (browser and device type).",
-            "IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs that include IP addresses for security and reliability.",
+            "IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load, and the sign-up page address contains your email.",
           ],
         },
       ],
@@ -258,7 +258,7 @@ const privacy: LegalDoc = {
       id: "selfie",
       heading: "2. selfie check",
       blocks: [
-        "To keep the community real, we may ask you to take a live selfie that is compared with your profile photos to confirm you are a real, unique person. This check may use facial geometry, which some laws treat as biometric information. We will ask for your clear consent before the check, and:",
+        "To keep the community real, after you sign up we may text you a link to take a live selfie, which is used to confirm you are a real, live and unique person. This check may use facial geometry, which some laws treat as biometric information. We will ask for your clear consent before the check, and:",
         {
           list: [
             "the check is performed by an identity-verification provider acting on our behalf, and only the result (passed or not passed) is stored with your account;",
@@ -308,7 +308,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Account and profile information: while your account is open. When you ask us to delete your account, we delete it within 30 days, except where the law requires us to keep it.",
-            "Waitlist emails from people who never finish signing up: up to 12 months, then deleted.",
+            "Waitlist emails from people who never finish signing up: up to 12 months from when you first gave us your email, then deleted.",
             "Records of your text-message consent and opt-outs: for as long as the law requires, typically up to 4 years, to show we followed texting rules.",
             "Backups: deleted data may stay in encrypted backups for up to 30 more days before it is overwritten.",
           ],
@@ -322,7 +322,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Texts: reply STOP to any message to stop texts, or HELP for help.",
-            `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days.`,
+            `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. This is also how you change your profile: submitting the sign-up form again keeps your original answers.`,
             "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device.",
           ],
         },
@@ -385,7 +385,7 @@ const cookies: LegalDoc = {
       blocks: [
         {
           list: [
-            "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you sign up.",
+            "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you submit your email or the sign-up form.",
             "Sign-up hand-off (page address, essential): your email and campaign parameters are carried from the landing page to the sign-up page in the page address so you do not have to type them again.",
           ],
         },

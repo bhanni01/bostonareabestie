@@ -1,11 +1,19 @@
+import { isHoneypotHit } from "@/lib/honeypot";
 import { getClientIp } from "@/lib/server/client-ip";
-import { readJsonBody } from "@/lib/server/read-json";
+import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
+import { isJsonContentType, readJsonBody } from "@/lib/server/read-json";
 import { rateLimitKey, signupLimiter } from "@/lib/server/rate-limit";
-import { logServer, saveSignup, StoreUnavailableError, storeErrorFields } from "@/lib/server/store";
+import { logServer, saveSignup, storeErrorFields, storeFailureStatus } from "@/lib/server/store";
 import { validateSignup, type SignupErrors } from "@/lib/signup-schema";
+import { cleanText, truncate } from "@/lib/text";
 
 // POST /api/signup  (see SignupData in src/lib/signup-schema.ts)
 // Step 2 of the funnel: the full profile from /signup.
+//
+// Insert-only. A returning user who submits again gets the same 200 and lands on
+// /welcome, but the first profile stays as it was: emails aren't verified, so letting
+// a resubmit overwrite would let anyone rewrite someone else's name and phone.
+// Changes go through the privacy contact and the manual SQL in docs/DATABASE.md.
 
 // Larger than /api/enroll: 280-char answer, emoji chips and up to 20
 // attribution values of 200 chars each.
@@ -22,15 +30,11 @@ type Reason =
 type Body = { ok: true } | { ok: false; reason: Reason } | { ok: false; errors: SignupErrors };
 
 function reply(status: number, body: Body, headers?: HeadersInit) {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store", ...headers },
-  });
+  return jsonReply(status, body, headers);
 }
 
 export async function POST(request: Request) {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
+  if (!isJsonContentType(request.headers.get("content-type"))) {
     return reply(415, { ok: false, reason: "unsupported_media_type" });
   }
 
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
   }
 
   // Honeypot, same as /api/enroll.
-  if ("company" in raw && typeof raw.company === "string" && raw.company.trim() !== "") {
+  if (isHoneypotHit(raw as Record<string, unknown>)) {
     logServer("info", "signup_honeypot");
     return reply(200, { ok: true });
   }
@@ -68,24 +72,34 @@ export async function POST(request: Request) {
   const { data } = result;
   const domain = data.email.slice(data.email.indexOf("@") + 1);
 
+  let created: boolean | null;
   try {
-    await saveSignup({
+    ({ created } = await saveSignup({
       ...data,
       domain,
-      userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null,
+      userAgent: truncate(cleanText(request.headers.get("user-agent") ?? ""), 300) || null,
       createdAt: new Date().toISOString(),
-    });
+    }));
   } catch (err) {
-    if (err instanceof StoreUnavailableError) {
-      return reply(503, { ok: false, reason: "unavailable" });
-    }
+    const status = storeFailureStatus(err);
     logServer("error", "signup_save_failed", {
       domain,
       ...storeErrorFields(err),
     });
-    return reply(500, { ok: false, reason: "server_error" });
+    return status === 503
+      ? reply(503, { ok: false, reason: "unavailable" }, { "Retry-After": "30" })
+      : reply(500, { ok: false, reason: "server_error" });
   }
 
-  logServer("info", "signup_saved", { domain, neighborhood: data.neighborhood });
+  // Same response for new and existing emails: no enumeration.
+  if (created === false) logServer("info", "signup_duplicate", { domain });
+  else logServer("info", "signup_saved", { domain, neighborhood: data.neighborhood });
   return reply(200, { ok: true });
 }
+
+const notAllowed = methodNotAllowed("POST");
+export const GET = notAllowed;
+export const HEAD = notAllowed;
+export const PUT = notAllowed;
+export const PATCH = notAllowed;
+export const DELETE = notAllowed;

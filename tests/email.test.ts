@@ -39,18 +39,57 @@ describe("checkWorkEmail", () => {
     expect(normalizeEmail("  A@B.CO ")).toBe("a@b.co");
   });
 
+  // 64-char local part + "@" + 189-char domain (labels of 60, 60, 60, "abc" and "io") = 254.
+  const at254 = `${"a".repeat(64)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.abc.io`;
+
   it("rejects addresses longer than 254 chars", () => {
-    const domain = "@acme.io";
-    const at254 = `${"a".repeat(254 - domain.length)}${domain}`;
     expect(at254).toHaveLength(254);
     expect(checkWorkEmail(at254).ok).toBe(true);
-    expect(checkWorkEmail(`a${at254}`)).toEqual({ ok: false, reason: "malformed" });
+    const at255 = at254.replace("@", "@b");
+    expect(at255).toHaveLength(255);
+    expect(checkWorkEmail(at255)).toEqual({ ok: false, reason: "malformed" });
   });
 
   it("measures length after trimming", () => {
-    const domain = "@acme.io";
-    const at254 = `${"a".repeat(254 - domain.length)}${domain}`;
     expect(checkWorkEmail(`   ${at254}   `).ok).toBe(true);
+  });
+
+  it("caps the local part at 64 chars", () => {
+    expect(checkWorkEmail(`${"a".repeat(64)}@acme.io`).ok).toBe(true);
+    expect(checkWorkEmail(`${"a".repeat(65)}@acme.io`)).toEqual({ ok: false, reason: "malformed" });
+  });
+
+  it("folds full-width forms with NFKC", () => {
+    expect(checkWorkEmail("ａｌｅｘ＠ａｃｍｅ．ｉｏ")).toEqual({ ok: true, email: "alex@acme.io", domain: "acme.io" });
+    // A full-width gmail can't slip past the consumer list.
+    expect(checkWorkEmail("alex@ｇｍａｉｌ.com")).toEqual({ ok: false, reason: "consumer_domain" });
+  });
+
+  it.each([
+    "alex@gmаil.com", // Cyrillic а
+    "аlex@acme.io", // Cyrillic а in the local part
+    "alex@bücher.de", // Unicode IDN: not converted to punycode
+    "alex\u200b@acme.io", // zero-width space
+    "alex\u0000@acme.io",
+    ".alex@acme.io",
+    "alex.@acme.io",
+    "al..ex@acme.io",
+    "alex@-acme.io",
+    "alex@acme-.io",
+    "alex@acme_corp.io",
+    "alex@acme.123",
+    "a".repeat(5000) + "@acme.io",
+  ])("rejects look-alike or malformed %j", (raw) => {
+    expect(checkWorkEmail(raw)).toEqual({ ok: false, reason: "malformed" });
+  });
+
+  it.each([
+    ["o'brien@acme.io", "acme.io"],
+    ["alex@xn--bcher-kva.de", "xn--bcher-kva.de"],
+    ["alex@shop.xn--p1ai", "shop.xn--p1ai"],
+    ["a@b.co", "b.co"],
+  ])("accepts %s", (raw, domain) => {
+    expect(checkWorkEmail(raw)).toEqual({ ok: true, email: raw, domain });
   });
 
   it.each([

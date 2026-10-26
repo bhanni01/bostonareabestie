@@ -22,19 +22,16 @@ export const metadata: Metadata = {
   title: `${site.name}: find your bestie in boston`,
   description: site.description,
   applicationName: site.name,
-  alternates: { canonical: "/" },
+  // Canonical and og:url live on each page; set here they would leak into every route,
+  // including the 404.
   openGraph: {
     type: "website",
-    url: "/",
     siteName: site.name,
     title: `${site.name}: find your bestie in boston`,
     description: site.description,
   },
-  twitter: {
-    card: "summary_large_image",
-    title: `${site.name}: find your bestie in boston`,
-    description: site.description,
-  },
+  // No title/description here: X falls back to og:title / og:description, which pages set.
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

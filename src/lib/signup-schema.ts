@@ -1,8 +1,9 @@
 // Signup payload validation shared by the /signup form and POST /api/signup.
 // Hand-written on purpose (no schema library). Safe to import on the client.
 
-import { bestieTypes, neighborhoods } from "@/content/landing";
+import { bestieTypes, emailFormCopy, neighborhoods } from "@/content/landing";
 import { checkWorkEmail } from "@/lib/email";
+import { charLength, cleanText } from "@/lib/text";
 
 export const MEET_OPTIONS = [
   { value: "women", label: "women" },
@@ -15,6 +16,8 @@ export type Meet = (typeof MEET_OPTIONS)[number]["value"];
 export type Neighborhood = (typeof neighborhoods)[number];
 export type BestieType = (typeof bestieTypes.items)[number];
 
+// Lengths are Unicode code points (see charLength in src/lib/text.ts), matching the
+// char_length() CHECKs in docs/DATABASE.md exactly.
 export const LIMITS = {
   firstNameMax: 40,
   saturdayMax: 280,
@@ -78,7 +81,12 @@ function isBestieType(v: string): v is BestieType {
  * "+1 617 555 0123") and returns E.164 (+16175550123), or null if invalid.
  */
 export function normalizeUsPhone(raw: string): string | null {
-  let digits = raw.replace(/\D/g, "");
+  // Anything longer than a formatted number with an extension is not a phone number.
+  if (raw.length > 40) return null;
+  // NFKC turns full-width digits into ASCII; everything else non-digit is formatting.
+  // "617 555 0123 x5" keeps the extension digit and fails the length check on purpose:
+  // we can't text an extension.
+  let digits = raw.normalize("NFKC").replace(/\D/g, "");
   if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
   if (digits.length !== 10) return null;
   // NANP: area code and exchange can't start with 0 or 1.
@@ -86,9 +94,17 @@ export function normalizeUsPhone(raw: string): string | null {
   return `+1${digits}`;
 }
 
+// Attribution keys come from src/lib/attribution.ts (utm_*, gclid, ...). Anything
+// outside this charset is not ours.
+const ATTRIBUTION_KEY = /^[A-Za-z0-9_.-]+$/;
+// Keys that mean something to JS objects. JSON.parse can produce them as own keys.
+const RESERVED_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
 /**
  * Keeps only string values, at most 20 keys, each key/value length-capped.
- * Returns null when the input is present but not a usable record.
+ * Values are cleaned (no control chars or broken surrogates, which jsonb rejects).
+ * Reserved keys like "__proto__" are dropped. Returns null when the input is
+ * present but not a usable record.
  */
 export function parseAttribution(input: unknown): Record<string, string> | null {
   if (input === undefined || input === null) return {};
@@ -98,12 +114,17 @@ export function parseAttribution(input: unknown): Record<string, string> | null 
   const out: Record<string, string> = {};
   for (const [key, value] of entries) {
     if (typeof value !== "string") return null;
-    if (!key || key.length > LIMITS.attributionKeyMax) return null;
-    if (value.length > LIMITS.attributionValueMax) return null;
-    out[key] = value;
+    if (!key || key.length > LIMITS.attributionKeyMax || !ATTRIBUTION_KEY.test(key)) return null;
+    if (RESERVED_KEYS.has(key)) continue;
+    const clean = cleanText(value);
+    if (charLength(clean) > LIMITS.attributionValueMax) return null;
+    out[key] = clean;
   }
   return out;
 }
+
+// RegExp constructor because \p{...} needs ES2018 and tsconfig targets ES2017.
+const HAS_LETTER_OR_DIGIT = new RegExp("[\\p{L}\\p{N}]", "u");
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -116,17 +137,16 @@ export function validateSignup(input: unknown): SignupResult {
   const body = input as Record<string, unknown>;
   const errors: SignupErrors = {};
 
-  const firstName = str(body.firstName).trim().replace(/\s+/g, " ");
-  if (!firstName) errors.firstName = "tell us your first name";
-  else if (firstName.length > LIMITS.firstNameMax)
+  const firstName = cleanText(str(body.firstName)).replace(/\s+/g, " ");
+  // A name needs at least one letter or digit: "   ", "\u200b" or "..." don't count.
+  if (!HAS_LETTER_OR_DIGIT.test(firstName)) errors.firstName = "tell us your first name";
+  else if (charLength(firstName) > LIMITS.firstNameMax)
     errors.firstName = `keep it under ${LIMITS.firstNameMax} characters`;
 
   const emailCheck = checkWorkEmail(str(body.email));
   if (!emailCheck.ok) {
     errors.email =
-      emailCheck.reason === "consumer_domain"
-        ? "use your work or school email (we never email your coworkers)"
-        : "enter a valid work or school email";
+      emailCheck.reason === "consumer_domain" ? emailFormCopy.nonWorkError : emailFormCopy.malformedError;
   }
 
   const phone = normalizeUsPhone(str(body.phone));
@@ -161,15 +181,16 @@ export function validateSignup(input: unknown): SignupResult {
   if (body.saturday !== undefined && typeof body.saturday !== "string") {
     errors.saturday = "that doesn't look like text";
   }
-  const saturday = str(body.saturday).trim();
-  if (saturday.length > LIMITS.saturdayMax)
+  const saturday = cleanText(str(body.saturday), { multiline: true });
+  if (charLength(saturday) > LIMITS.saturdayMax)
     errors.saturday = `keep it under ${LIMITS.saturdayMax} characters`;
 
   if (body.ageConfirmed !== true) errors.ageConfirmed = "you need to be 18 or older to join";
   if (body.smsConsent !== true) errors.smsConsent = "we need your ok to text you intros";
 
-  const attribution = parseAttribution(body.attribution);
-  if (attribution === null) errors.attribution = "something went wrong, please refresh and try again";
+  // Bad attribution never blocks a signup (same as /api/enroll): it is dropped. A stale
+  // localStorage value would otherwise lock that browser out, since a refresh keeps it.
+  const attribution = parseAttribution(body.attribution) ?? {};
 
   if (Object.keys(errors).length > 0 || !emailCheck.ok || !phone || !isMeet(meet) || !isNeighborhood(neighborhood)) {
     return { ok: false, errors };
@@ -186,6 +207,6 @@ export function validateSignup(input: unknown): SignupResult {
     ageConfirmed: true,
     smsConsent: true,
   };
-  if (attribution && Object.keys(attribution).length > 0) data.attribution = attribution;
+  if (Object.keys(attribution).length > 0) data.attribution = attribution;
   return { ok: true, data };
 }

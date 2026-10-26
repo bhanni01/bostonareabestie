@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
+import { signupPage } from "@/content/landing";
 import { checkWorkEmail } from "@/lib/email";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = {
-  title: `tell us about your kind of bestie · ${site.name}`,
+  title: `${signupPage.title} · ${site.name}`,
   robots: { index: false, follow: false },
   alternates: { canonical: "/signup" },
 };
@@ -29,16 +30,16 @@ export default function SignupPage({ searchParams }: { searchParams: SearchParam
 
       <main id="main" className="mx-auto max-w-xl px-4 pb-20 pt-2 sm:px-6 sm:pt-6">
         <p className="text-center font-hand text-2xl leading-none text-bestie-accent-strong sm:text-3xl">
-          step 2 of 2
+          {signupPage.kicker}
         </p>
         <h1
           className="mt-3 text-center font-display text-[clamp(2.25rem,8vw,3.75rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-balance text-bestie-ink lowercase"
           style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
         >
-          tell us about your kind of bestie
+          {signupPage.heading}
         </h1>
         <p className="mx-auto mt-4 max-w-md text-center text-base leading-relaxed text-pretty text-bestie-ink-soft">
-          takes about a minute. we use this to pick your wednesday intros.
+          {signupPage.intro}
         </p>
 
         <div className="mt-8">

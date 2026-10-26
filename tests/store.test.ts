@@ -2,6 +2,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getStore,
+  getSupabaseStore,
+  redactProviderMessage,
+  storeErrorFields,
+  storeFailureStatus,
   saveLead,
   saveSignup,
   StoreUnavailableError,
@@ -41,7 +45,7 @@ const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   for (const name of ALL) vi.stubEnv(name, "");
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
+  fetchMock.mockImplementation(async () => Response.json([{ id: 1 }], { status: 201 }));
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -69,15 +73,16 @@ describe("supabase adapter", () => {
     expect(getStore().kind).toBe("supabase");
   });
 
-  it("upserts a lead into leads with service key headers", async () => {
-    await saveLead(lead);
+  it("inserts a lead into leads, ignoring duplicates, with service key headers", async () => {
+    await expect(saveLead(lead)).resolves.toEqual({ created: true });
     const { url, init, headers } = lastCall();
-    expect(url).toBe("https://proj.supabase.co/rest/v1/leads?on_conflict=email");
+    expect(url).toBe("https://proj.supabase.co/rest/v1/leads?on_conflict=email&select=id");
     expect(init.method).toBe("POST");
     expect(headers.get("apikey")).toBe("service-key-123");
     expect(headers.get("authorization")).toBe("Bearer service-key-123");
     expect(headers.get("content-type")).toBe("application/json");
-    expect(headers.get("prefer")).toContain("resolution=merge-duplicates");
+    expect(headers.get("prefer")).toBe("resolution=ignore-duplicates,return=representation");
+    expect(headers.get("prefer")).not.toContain("merge");
     expect(JSON.parse(String(init.body))).toEqual({
       email: "alex@acme.io",
       domain: "acme.io",
@@ -88,10 +93,11 @@ describe("supabase adapter", () => {
     });
   });
 
-  it("upserts a signup into signups with snake_case columns", async () => {
+  it("inserts a signup into signups with snake_case columns, never merging", async () => {
     await saveSignup(signup);
-    const { url, init } = lastCall();
-    expect(url).toBe("https://proj.supabase.co/rest/v1/signups?on_conflict=email");
+    const { url, init, headers } = lastCall();
+    expect(url).toBe("https://proj.supabase.co/rest/v1/signups?on_conflict=email&select=id");
+    expect(headers.get("prefer")).toBe("resolution=ignore-duplicates,return=representation");
     expect(JSON.parse(String(init.body))).toMatchObject({
       first_name: "Alex",
       phone: "+16175550100",
@@ -102,11 +108,99 @@ describe("supabase adapter", () => {
     });
   });
 
-  it("throws StoreWriteError on a non-2xx response", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("nope", { status: 409 }));
-    const err = await saveLead(lead).catch((e: unknown) => e);
+  it("an ignored duplicate (201 []) resolves with created: false, not an error", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json([], { status: 201 }));
+    await expect(saveSignup(signup)).resolves.toEqual({ created: false });
+  });
+
+  it("a 409 unique violation (23505) is a duplicate, not an error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          code: "23505",
+          message: 'duplicate key value violates unique constraint "signups_email_key"',
+          details: "Key (email)=(alex@acme.io) already exists.",
+        },
+        { status: 409 },
+      ),
+    );
+    await expect(saveSignup(signup)).resolves.toEqual({ created: false });
+  });
+
+  it("throws StoreWriteError on other non-2xx responses, dropping details", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          code: "23514",
+          message: 'new row for relation "signups" violates check constraint "signups_phone_check"',
+          details: "Failing row contains (alex@acme.io, +16175550100)",
+        },
+        { status: 400 },
+      ),
+    );
+    const err = await saveSignup(signup).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StoreWriteError);
-    expect(err).toMatchObject({ adapter: "supabase", status: 409 });
+    expect(err).toMatchObject({ adapter: "supabase", status: 400, providerCode: "23514" });
+    const fields = JSON.stringify(storeErrorFields(err));
+    expect(fields).toContain("signups_phone_check");
+    expect(fields).not.toContain("alex@acme.io");
+    expect(fields).not.toContain("6175550100");
+    expect(storeFailureStatus(err)).toBe(500);
+  });
+
+  it("retries once on a network error, then succeeds", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(saveLead(lead)).resolves.toEqual({ created: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after the retry with a network StoreWriteError (503)", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    const err = await saveLead(lead).catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: "StoreWriteError", adapter: "supabase", providerCode: "network" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(storeFailureStatus(err)).toBe(503);
+  });
+
+  it("maps a timeout to a timeout StoreWriteError (503) without retrying", async () => {
+    fetchMock.mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+    const err = await saveSignup(signup).catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: "StoreWriteError", providerCode: "timeout" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(storeFailureStatus(err)).toBe(503);
+  });
+
+  it("treats upstream 5xx (paused or overloaded project) as 503", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 503 }));
+    const err = await saveLead(lead).catch((e: unknown) => e);
+    expect(storeFailureStatus(err)).toBe(503);
+  });
+
+  it("every request has a timeout signal and no-store", async () => {
+    await saveLead(lead);
+    const { init } = lastCall();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.cache).toBe("no-store");
+  });
+
+  it("ping reads one id from leads", async () => {
+    const sb = getSupabaseStore();
+    if (!sb) throw new Error("expected supabase");
+    await sb.ping();
+    const { url, init, headers } = lastCall();
+    expect(url).toBe("https://proj.supabase.co/rest/v1/leads?select=id&limit=1");
+    expect(init.method).toBe("GET");
+    expect(headers.get("authorization")).toBe("Bearer service-key-123");
+  });
+
+  it("purgeStaleLeads calls the rpc and returns the count", async () => {
+    const sb = getSupabaseStore();
+    if (!sb) throw new Error("expected supabase");
+    fetchMock.mockResolvedValueOnce(Response.json(7, { status: 200 }));
+    await expect(sb.purgeStaleLeads(true)).resolves.toEqual({ mode: "dry_run", count: 7 });
+    const { url, init } = lastCall();
+    expect(url).toBe("https://proj.supabase.co/rest/v1/rpc/purge_stale_leads");
+    expect(JSON.parse(String(init.body))).toEqual({ dry_run: true });
   });
 
   it("needs both url and key", () => {
@@ -178,6 +272,28 @@ describe("no adapter configured", () => {
   it("falls back to the file store outside production", () => {
     vi.stubEnv("NODE_ENV", "development");
     expect(getStore().kind).toBe("file");
+  });
+});
+
+describe("redactProviderMessage", () => {
+  it.each([
+    ['duplicate key value violates unique constraint "leads_email_key"', 'duplicate key value violates unique constraint "leads_email_key"'],
+    ['malformed array literal: "jordan"', "malformed array literal"],
+    ["invalid input syntax for type json: alex@acme.io", "invalid input syntax for type json"],
+    ['value "Alex Smith" is bad', 'value "[redacted]" is bad'],
+    ["contact alex@acme.io now", "contact [redacted] now"],
+    ["phone 6175550100 failed", "phone [redacted] failed"],
+    ["Could not find the 'foo_bar' column of 'signups' in the schema cache", "Could not find the 'foo_bar' column of 'signups' in the schema cache"],
+  ])("%j -> %j", (input, expected) => {
+    expect(redactProviderMessage(input)).toBe(expected);
+  });
+});
+
+describe("storeFailureStatus", () => {
+  it("503 for an unconfigured store, 500 for unknown errors", () => {
+    expect(storeFailureStatus(new StoreUnavailableError())).toBe(503);
+    expect(storeFailureStatus(new Error("x"))).toBe(500);
+    expect(storeFailureStatus(new StoreWriteError("supabase", 401))).toBe(500);
   });
 });
 

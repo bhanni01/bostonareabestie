@@ -1,10 +1,12 @@
 // Single source of truth for brand, URLs and tracking. Swap these to rebrand.
+// Env fallbacks use `||`, not `??`: a var copied from .env.example as `NAME=` is an empty
+// string, and `new URL("")` (metadataBase) or an empty href would break the build or the funnel.
 
 export const site = {
   name: "Boston Area Bestie",
   brand: "Bestie",
   domain: "bostonareabestie.com",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://bostonareabestie.com",
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://bostonareabestie.com",
   city: "boston",
   tagline: "a friend that texts you new friends",
   description:
@@ -20,10 +22,10 @@ export const site = {
     paper: "#fcfaff",
   },
   links: {
-    careers: process.env.NEXT_PUBLIC_CAREERS_URL ?? "/careers",
-    terms: process.env.NEXT_PUBLIC_TERMS_URL ?? "/legal/terms",
-    privacy: process.env.NEXT_PUBLIC_PRIVACY_URL ?? "/legal/privacy",
-    cookies: process.env.NEXT_PUBLIC_COOKIES_URL ?? "/legal/cookies",
+    careers: process.env.NEXT_PUBLIC_CAREERS_URL || "/careers",
+    terms: process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terms",
+    privacy: process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacy",
+    cookies: process.env.NEXT_PUBLIC_COOKIES_URL || "/legal/cookies",
   },
   // The party users contract with in the terms. Used by every legal page.
   legal: {
@@ -34,7 +36,10 @@ export const site = {
     effectiveDate: "October 25, 2026",
   },
   // Where the landing form hands off to. Defaults to our own /signup page.
-  signupPath: process.env.NEXT_PUBLIC_SIGNUP_URL ?? "/signup",
+  signupPath: process.env.NEXT_PUBLIC_SIGNUP_URL || "/signup",
+  // Added to the hand-off URL when the landing URL carries none. Our own /signup does not read
+  // them (it sends localStorage attribution instead); they matter when NEXT_PUBLIC_SIGNUP_URL
+  // points at an external app that reads UTMs from its URL.
   utmDefaults: {
     utm_source: "web",
     utm_medium: "organic",

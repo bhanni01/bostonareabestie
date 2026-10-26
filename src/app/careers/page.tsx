@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   title: `careers | ${site.name}`,
   description: `Jobs at ${site.name}.`,
   alternates: { canonical: "/careers" },
+  openGraph: {
+    type: "website",
+    url: "/careers",
+    siteName: site.name,
+    title: `careers | ${site.name}`,
+    description: `Jobs at ${site.name}.`,
+  },
 };
 
 export default function CareersPage() {

@@ -1,12 +1,21 @@
 import { checkWorkEmail } from "@/lib/email";
+import { isHoneypotHit } from "@/lib/honeypot";
 import { getClientIp } from "@/lib/server/client-ip";
-import { readJsonBody } from "@/lib/server/read-json";
+import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
+import { isJsonContentType, readJsonBody } from "@/lib/server/read-json";
 import { enrollLimiter, rateLimitKey } from "@/lib/server/rate-limit";
-import { logServer, saveLead, StoreUnavailableError, storeErrorFields } from "@/lib/server/store";
+import {
+  logServer,
+  saveLead,
+  storeErrorFields,
+  storeFailureStatus,
+} from "@/lib/server/store";
 import { parseAttribution } from "@/lib/signup-schema";
+import { cleanText, truncate } from "@/lib/text";
 
-// POST /api/enroll  {email, referrer?, attribution?, company?}
+// POST /api/enroll  {email, referrer?, attribution?, bestie_hp?}
 // Step 1 of the funnel: records the email as a lead before the /signup hop.
+// Insert-only: a repeat email keeps its first referrer and attribution.
 
 const MAX_BYTES = 4 * 1024;
 
@@ -22,15 +31,11 @@ type Reason =
   | "server_error";
 
 function reply(status: number, body: { ok: true } | { ok: false; reason: Reason }, headers?: HeadersInit) {
-  return Response.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store", ...headers },
-  });
+  return jsonReply(status, body, headers);
 }
 
 export async function POST(request: Request) {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
+  if (!isJsonContentType(request.headers.get("content-type"))) {
     return reply(415, { ok: false, reason: "unsupported_media_type" });
   }
 
@@ -45,8 +50,8 @@ export async function POST(request: Request) {
   }
   const body = parsed.value as Record<string, unknown>;
 
-  // Honeypot: bots fill the hidden "company" field. Pretend it worked.
-  if (typeof body.company === "string" && body.company.trim() !== "") {
+  // Honeypot: bots fill the hidden field. Pretend it worked.
+  if (isHoneypotHit(body)) {
     logServer("info", "enroll_honeypot");
     return reply(200, { ok: true });
   }
@@ -65,34 +70,41 @@ export async function POST(request: Request) {
   const email = checkWorkEmail(typeof body.email === "string" ? body.email : "");
   if (!email.ok) return reply(400, { ok: false, reason: email.reason });
 
-  const referrer =
-    typeof body.referrer === "string" && body.referrer.trim()
-      ? body.referrer.trim().slice(0, 500)
-      : null;
+  const referrerText = typeof body.referrer === "string" ? truncate(cleanText(body.referrer), 500) : "";
+  const referrer = referrerText || null;
   // Bad attribution never blocks a lead; it is just dropped.
   const attribution = parseAttribution(body.attribution) ?? {};
-  const userAgent = request.headers.get("user-agent")?.slice(0, 300) ?? null;
+  const userAgent = truncate(cleanText(request.headers.get("user-agent") ?? ""), 300) || null;
 
+  let created: boolean | null;
   try {
-    await saveLead({
+    ({ created } = await saveLead({
       email: email.email,
       domain: email.domain,
       referrer,
       attribution,
       userAgent,
       createdAt: new Date().toISOString(),
-    });
+    }));
   } catch (err) {
-    if (err instanceof StoreUnavailableError) {
-      return reply(503, { ok: false, reason: "unavailable" });
-    }
+    const status = storeFailureStatus(err);
     logServer("error", "enroll_save_failed", {
       domain: email.domain,
       ...storeErrorFields(err),
     });
-    return reply(500, { ok: false, reason: "server_error" });
+    return status === 503
+      ? reply(503, { ok: false, reason: "unavailable" }, { "Retry-After": "30" })
+      : reply(500, { ok: false, reason: "server_error" });
   }
 
-  logServer("info", "enroll_saved", { domain: email.domain });
+  // Same response for new and existing emails: no enumeration.
+  logServer("info", created === false ? "lead_duplicate" : "enroll_saved", { domain: email.domain });
   return reply(200, { ok: true });
 }
+
+const notAllowed = methodNotAllowed("POST");
+export const GET = notAllowed;
+export const HEAD = notAllowed;
+export const PUT = notAllowed;
+export const PATCH = notAllowed;
+export const DELETE = notAllowed;
