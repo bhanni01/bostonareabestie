@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bestieTypes, neighborhoods } from "@/content/landing";
+import { captureLogs, freshIp, jsonRequest, rawRequest } from "./helpers";
+
+vi.mock("@/lib/server/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/store")>();
+  return { ...actual, saveLead: vi.fn(async () => {}), saveSignup: vi.fn(async () => {}) };
+});
+
+const { POST } = await import("@/app/api/signup/route");
+const store = await import("@/lib/server/store");
+const saveSignup = vi.mocked(store.saveSignup);
+
+const URL = "http://localhost/api/signup";
+const EMAIL = "jordan.secretname@acme-corp.io";
+const PHONE_DIGITS = "6175550142";
+
+const valid = () => ({
+  firstName: "Jordan",
+  email: EMAIL,
+  phone: "(617) 555-0142",
+  meet: "everyone",
+  neighborhood: neighborhoods[0],
+  bestieTypes: [bestieTypes.items[0], bestieTypes.items[1]],
+  saturday: "long run, then brunch",
+  ageConfirmed: true,
+  smsConsent: true,
+  attribution: { utm_source: "web" },
+});
+
+let logs: ReturnType<typeof captureLogs>;
+beforeEach(() => {
+  saveSignup.mockReset();
+  saveSignup.mockResolvedValue(undefined);
+  logs = captureLogs();
+});
+afterEach(() => logs.restore());
+
+async function call(req: Request) {
+  const res = await POST(req);
+  const text = await res.text();
+  return { res, text, body: JSON.parse(text) as Record<string, unknown> };
+}
+
+function expectNoPii(text: string) {
+  for (const s of [EMAIL, "jordan.secretname", PHONE_DIGITS, "+1" + PHONE_DIGITS, "555-0142"]) {
+    expect(text).not.toContain(s);
+    expect(logs.text()).not.toContain(s);
+  }
+}
+
+describe("POST /api/signup", () => {
+  it("200 on a valid payload, saves normalized data", async () => {
+    const { res, body, text } = await call(
+      jsonRequest(URL, valid(), { headers: { "user-agent": "vitest" } }),
+    );
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ ok: true });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saveSignup).toHaveBeenCalledTimes(1);
+    expect(saveSignup.mock.calls[0]?.[0]).toMatchObject({
+      email: EMAIL,
+      domain: "acme-corp.io",
+      phone: "+16175550142",
+      userAgent: "vitest",
+      attribution: { utm_source: "web" },
+    });
+    expectNoPii(text);
+  });
+
+  it.each([
+    ["firstName", { firstName: "" }],
+    ["email", { email: "jordan@gmail.com" }],
+    ["email", { email: "nope@" }],
+    ["phone", { phone: "555-0100" }],
+    ["phone", { phone: "" }],
+    ["meet", { meet: "dogs" }],
+    ["neighborhood", { neighborhood: "manhattan" }],
+    ["bestieTypes", { bestieTypes: [] }],
+    ["bestieTypes", { bestieTypes: ["unknown"] }],
+    ["bestieTypes", { bestieTypes: bestieTypes.items.slice(0, 6) }],
+    ["saturday", { saturday: "a".repeat(281) }],
+    ["ageConfirmed", { ageConfirmed: false }],
+    ["smsConsent", { smsConsent: "yes" }],
+    ["attribution", { attribution: { a: 1 } }],
+  ])("400 with errors.%s", async (field, patch) => {
+    const { res, body, text } = await call(jsonRequest(URL, { ...valid(), ...patch }));
+    expect(res.status).toBe(400);
+    expect(body.ok).toBe(false);
+    const errors = body.errors as Record<string, string>;
+    expect(Object.keys(errors)).toEqual([field]);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saveSignup).not.toHaveBeenCalled();
+    expectNoPii(text);
+  });
+
+  it("400 with every required field for an empty object", async () => {
+    const { res, body } = await call(jsonRequest(URL, {}));
+    expect(res.status).toBe(400);
+    expect(Object.keys(body.errors as object).sort()).toEqual(
+      ["ageConfirmed", "bestieTypes", "email", "firstName", "meet", "neighborhood", "phone", "smsConsent"].sort(),
+    );
+  });
+
+  it.each(['{"email":', "", "null", "[]", '"x"'])("400 invalid_json for %j", async (raw) => {
+    const { res, body } = await call(rawRequest(URL, raw));
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ ok: false, reason: "invalid_json" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it.each(["text/plain", "application/x-www-form-urlencoded", null])("415 for %j", async (contentType) => {
+    const { res, body } = await call(rawRequest(URL, JSON.stringify(valid()), { contentType }));
+    expect(res.status).toBe(415);
+    expect(body).toEqual({ ok: false, reason: "unsupported_media_type" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("413 over 8KB", async () => {
+    const { res, body } = await call(jsonRequest(URL, { ...valid(), pad: "a".repeat(9000) }));
+    expect(res.status).toBe(413);
+    expect(body).toEqual({ ok: false, reason: "too_large" });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saveSignup).not.toHaveBeenCalled();
+  });
+
+  it("a max-size legit payload fits under 8KB", async () => {
+    const attribution = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`key_${i}`, "a".repeat(200)]));
+    const payload = {
+      ...valid(),
+      firstName: "a".repeat(40),
+      bestieTypes: bestieTypes.items.slice(0, 5),
+      saturday: "😀".repeat(140),
+      attribution,
+    };
+    const { res } = await call(jsonRequest(URL, payload));
+    expect(res.status).toBe(200);
+  });
+
+  it("honeypot `company` returns 200 and stores nothing", async () => {
+    const { res, body, text } = await call(jsonRequest(URL, { ...valid(), company: "Spam LLC" }));
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ ok: true });
+    expect(saveSignup).not.toHaveBeenCalled();
+    expectNoPii(text);
+  });
+
+  it("429 with Retry-After after 3 valid signups per minute from one IP", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 3; i++) {
+      const { res } = await call(jsonRequest(URL, valid(), { ip }));
+      expect(res.status).toBe(200);
+    }
+    const { res, body } = await call(jsonRequest(URL, valid(), { ip }));
+    expect(res.status).toBe(429);
+    expect(body).toEqual({ ok: false, reason: "rate_limited" });
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saveSignup).toHaveBeenCalledTimes(3);
+  });
+
+  it("validation errors do not count against the limit", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 5; i++) {
+      const { res } = await call(jsonRequest(URL, { ...valid(), phone: "nope" }, { ip }));
+      expect(res.status).toBe(400);
+    }
+    const { res } = await call(jsonRequest(URL, valid(), { ip }));
+    expect(res.status).toBe(200);
+  });
+
+  it("503 when no store is configured", async () => {
+    saveSignup.mockRejectedValueOnce(new store.StoreUnavailableError());
+    const { res, body, text } = await call(jsonRequest(URL, valid()));
+    expect(res.status).toBe(503);
+    expect(body).toEqual({ ok: false, reason: "unavailable" });
+    expectNoPii(text);
+  });
+
+  it("500 on StoreWriteError, logs without PII", async () => {
+    saveSignup.mockRejectedValueOnce(new store.StoreWriteError("webhook", 502));
+    const { res, body, text } = await call(jsonRequest(URL, valid()));
+    expect(res.status).toBe(500);
+    expect(body).toEqual({ ok: false, reason: "server_error" });
+    expect(logs.text()).toContain("signup_save_failed");
+    expectNoPii(text);
+  });
+
+  it("500 on an unexpected error whose message contains PII", async () => {
+    saveSignup.mockRejectedValueOnce(new Error(`dup ${EMAIL} +1${PHONE_DIGITS}`));
+    const { res, text } = await call(jsonRequest(URL, valid()));
+    expect(res.status).toBe(500);
+    expectNoPii(text);
+  });
+});

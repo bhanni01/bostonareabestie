@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bestie-bg: #f6dfe3;
+  --bestie-bg-deep: #efc9d1;
+  --bestie-ink: #4a1622;
+  --bestie-ink-soft: #7a4553;
+  --bestie-accent: #f2a7bd;
+  --bestie-accent-strong: #a8325b; /* 4.6:1+ on every page surface, so it is safe for small text */
+  --bestie-paper: #fffaf7;
+  --bestie-error: #b4234d;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bestie-bg: var(--bestie-bg);
+  --color-bestie-bg-deep: var(--bestie-bg-deep);
+  --color-bestie-ink: var(--bestie-ink);
+  --color-bestie-ink-soft: var(--bestie-ink-soft);
+  --color-bestie-accent: var(--bestie-accent);
+  --color-bestie-accent-strong: var(--bestie-accent-strong);
+  --color-bestie-paper: var(--bestie-paper);
+  --color-bestie-error: var(--bestie-error);
+  --font-display: var(--font-fraunces);
+  --font-hand: var(--font-caveat);
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* The landing page is a single light, branded theme by design (same as the reference site). */
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bestie-bg);
+  /* Fine diagonal hatch texture, like the reference hero. */
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(74 22 34 / 0.035) 0 1px,
+    transparent 1px 6px
+  );
+  color: var(--bestie-ink);
+  font-family: var(--font-sans);
+}
+
+/* Frosted card used behind both email forms. */
+@utility glass-card {
+  background: rgb(255 255 255 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 18px 40px -18px rgb(74 22 34 / 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }

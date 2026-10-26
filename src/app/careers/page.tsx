@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { site } from "@/config/site";
+import { careersPage } from "@/content/landing";
+
+export const metadata: Metadata = {
+  title: `careers | ${site.name}`,
+  description: `Jobs at ${site.name}.`,
+  alternates: { canonical: "/careers" },
+};
+
+export default function CareersPage() {
+  return (
+    <main id="main" className="grid min-h-dvh place-items-center px-4 py-16 sm:px-6">
+      <div className="max-w-md text-center">
+        <p className="font-hand text-2xl text-bestie-accent-strong">{careersPage.kicker}</p>
+        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-balance text-bestie-ink lowercase sm:text-5xl">
+          {careersPage.heading}
+        </h1>
+        <p className="mt-4 leading-relaxed text-bestie-ink-soft">
+          {careersPage.body}
+        </p>
+        <Link
+          href="/"
+          className="mt-8 inline-flex rounded-full bg-bestie-ink px-6 py-3 font-semibold text-bestie-paper hover:bg-bestie-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong"
+        >
+          {careersPage.homeLabel}
+        </Link>
+      </div>
+    </main>
+  );
+}
