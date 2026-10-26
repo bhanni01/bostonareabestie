@@ -2,7 +2,7 @@ import { checkWorkEmail } from "@/lib/email";
 import { getClientIp } from "@/lib/server/client-ip";
 import { readJsonBody } from "@/lib/server/read-json";
 import { enrollLimiter, rateLimitKey } from "@/lib/server/rate-limit";
-import { logServer, saveLead, StoreUnavailableError } from "@/lib/server/store";
+import { logServer, saveLead, StoreUnavailableError, storeErrorFields } from "@/lib/server/store";
 import { parseAttribution } from "@/lib/signup-schema";
 
 // POST /api/enroll  {email, referrer?, attribution?, company?}
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     }
     logServer("error", "enroll_save_failed", {
       domain: email.domain,
-      error: err instanceof Error ? err.name : "unknown",
+      ...storeErrorFields(err),
     });
     return reply(500, { ok: false, reason: "server_error" });
   }

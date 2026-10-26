@@ -1,7 +1,7 @@
 import { getClientIp } from "@/lib/server/client-ip";
 import { readJsonBody } from "@/lib/server/read-json";
 import { rateLimitKey, signupLimiter } from "@/lib/server/rate-limit";
-import { logServer, saveSignup, StoreUnavailableError } from "@/lib/server/store";
+import { logServer, saveSignup, StoreUnavailableError, storeErrorFields } from "@/lib/server/store";
 import { validateSignup, type SignupErrors } from "@/lib/signup-schema";
 
 // POST /api/signup  (see SignupData in src/lib/signup-schema.ts)
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     }
     logServer("error", "signup_save_failed", {
       domain,
-      error: err instanceof Error ? err.name : "unknown",
+      ...storeErrorFields(err),
     });
     return reply(500, { ok: false, reason: "server_error" });
   }

@@ -45,10 +45,27 @@ export class StoreWriteError extends Error {
   constructor(
     readonly adapter: Store["kind"],
     readonly status?: number,
+    /** Provider error code and message, safe to log (never row values). */
+    readonly providerCode?: string,
+    readonly providerMessage?: string,
   ) {
     super(`Store write failed (${adapter}${status ? ` ${status}` : ""})`);
     this.name = "StoreWriteError";
   }
+}
+
+/** Log-safe fields describing a failed write, for the routes' error logs. */
+export function storeErrorFields(err: unknown): Record<string, unknown> {
+  if (err instanceof StoreWriteError) {
+    return {
+      error: err.name,
+      adapter: err.adapter,
+      status: err.status,
+      providerCode: err.providerCode,
+      providerMessage: err.providerMessage,
+    };
+  }
+  return { error: err instanceof Error ? err.name : "unknown" };
 }
 
 type LogLevel = "info" | "warn" | "error";
@@ -109,7 +126,23 @@ function supabaseStore(baseUrl: string, serviceKey: string): Store {
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) throw new StoreWriteError("supabase", res.status);
+    if (!res.ok) {
+      // PostgREST errors look like {code, message, details, hint}. `details` can echo row
+      // values (e.g. the email on a unique violation), so only code and message are kept.
+      let code: string | undefined;
+      let message: string | undefined;
+      try {
+        const body: unknown = await res.json();
+        if (body && typeof body === "object") {
+          const b = body as Record<string, unknown>;
+          if (typeof b.code === "string") code = b.code.slice(0, 40);
+          if (typeof b.message === "string") message = b.message.slice(0, 200);
+        }
+      } catch {
+        // Non-JSON error body: status alone is enough.
+      }
+      throw new StoreWriteError("supabase", res.status, code, message);
+    }
   }
   return {
     kind: "supabase",
