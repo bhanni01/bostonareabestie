@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "face:eval": "FACE_EVAL=1 vitest run tests/face-eval.test.ts"
   },
   "dependencies": {
     "next": "16.4.3",
