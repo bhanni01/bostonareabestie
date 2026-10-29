@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useHydrated } from "@/components/verify/use-hydrated";
 import { site } from "@/config/site";
@@ -29,7 +28,6 @@ function isPhotoError(reason: string): reason is PhotoError {
  */
 export function PhotosPanel() {
   const hydrated = useHydrated();
-  const router = useRouter();
   const id = useId();
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [consent, setConsent] = useState(false);
@@ -109,7 +107,9 @@ export function PhotosPanel() {
 
     setUploading(null);
     busyRef.current = false;
-    if (done) router.push("/selfie");
+    // A full page load, not router.push: Permissions-Policy belongs to the document, so a
+    // client-side navigation would keep this page's camera=() and the camera would be refused.
+    if (done) window.location.assign(new URL("/selfie", window.location.origin).href);
   }
 
   return (

@@ -68,6 +68,8 @@ const nextConfig: NextConfig = {
       // of Referer headers to anything the page loads or links to. Later entries win in Next.
       { source: "/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // The live selfie needs the camera, from this origin only. Every other page keeps camera=().
+      // The policy sticks to the document that was loaded, so /selfie must be reached by a full
+      // page load (the photos panel uses window.location.assign), never a client-side navigation.
       { source: "/selfie", headers: [{ key: "Permissions-Policy", value: `camera=(self), ${permissions}` }] },
     ];
   },
