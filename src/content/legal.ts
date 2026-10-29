@@ -19,18 +19,37 @@ const { entity, email, governingState, venue } = site.legal;
 const name = site.name;
 const domain = site.domain;
 
+// Assent happens where the notice is: the send/skip buttons at the end of the /signup chat sit
+// next to "by tapping send or skip you agree to our terms of service" (src/content/signup.ts).
+// Massachusetts enforces online terms only with reasonable notice and a clear act of assent
+// (Kauders v. Uber, 2021), so don't claim assent anywhere that shows no such notice.
+// Section numbers are referenced in the text below (19 = arbitration); renumber with care.
 const terms: LegalDoc = {
   title: "terms of service",
   summary: `The agreement between you and ${entity} for using ${name}.`,
   intro: [
-    `These Terms of Service ("Terms") are a binding agreement between you and ${entity} ("${entity}", "we", "us" or "our"), which operates ${name} at ${domain}, the related sign-up pages and the text-message service that sends you introductions (together, the "Service").`,
-    `By joining the waitlist, creating a profile, or otherwise using the Service, you agree to these Terms and to our Privacy Policy. If you do not agree, do not use the Service.`,
-    `IMPORTANT: Section 15 requires most disputes between you and us to be resolved by individual binding arbitration, not in court, and waives your right to take part in a class action. You can opt out of arbitration within 30 days, as explained in Section 15.`,
+    `These Terms of Service ("Terms") are a binding agreement between you and ${entity} ("${entity}", "we", "us" or "our"), which operates ${name} at ${domain}, the related sign-up, photo and selfie pages, and the text-message service that sends you introductions (together, the "Service").`,
+    `You accept these Terms when you tap a button next to a notice that links to them, such as the send or skip button at the end of sign-up, and each time you use the Service after that. If you do not agree, do not sign up or use the Service. Please also read our Privacy Policy, which explains how we handle your information.`,
+    `IMPORTANT: Section 19 requires most disputes between you and us to be resolved by individual binding arbitration, not in court, and waives your right to a jury trial and to take part in a class action. You can opt out of arbitration within 30 days, as explained in Section 19.`,
   ],
   sections: [
     {
+      id: "definitions",
+      heading: "1. a few definitions",
+      blocks: [
+        {
+          list: [
+            `"Member" means anyone who has signed up for the Service, including you.`,
+            `"Introduction" means a suggestion, usually by text message, that you and another member meet.`,
+            `"Your content" means the information you give us, as described in Section 10.`,
+            `"Face check" means the photo and live selfie check described in Section 4.`,
+          ],
+        },
+      ],
+    },
+    {
       id: "eligibility",
-      heading: "1. who can use the service",
+      heading: "2. who can use the service",
       blocks: [
         "To use the Service you must:",
         {
@@ -47,9 +66,9 @@ const terms: LegalDoc = {
     },
     {
       id: "account",
-      heading: "2. your account and verification",
+      heading: "3. your account and email check",
       blocks: [
-        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. After you confirm your email, we ask you to upload photos of yourself and take a live selfie so we can confirm you are a real person and that the photos show you. You agree to:`,
+        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. Using a work or school address does not mean your employer or school is connected to us, and we never contact them. You agree to:`,
         {
           list: [
             "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
@@ -58,60 +77,77 @@ const terms: LegalDoc = {
             "tell us right away at " + email + " if you think someone else is using your account.",
           ],
         },
-        "Verification helps us keep the community real, but it is not a background check. We do not verify anyone's identity documents, character, criminal history or intentions, and we do not guarantee that any member is who they say they are.",
+      ],
+    },
+    {
+      id: "face-check",
+      heading: "4. photo and selfie check",
+      blocks: [
+        "After you confirm your email, we ask you to add 1 to 3 photos of yourself and take a live selfie, turning your head when asked, so we can confirm you are a real person and that your photos show you. You agree to the check separately, on the photo page, before we process any photo, and our Privacy Policy explains what we keep and when we delete it. When you take part, you agree that:",
+        {
+          list: [
+            "you will upload only photos of yourself, in which you are the only person, that you have the right to use, and never photos of anyone else or of a child;",
+            "your selfie will be you, live, in front of your own camera, and not a photo, video, screen, mask, or edited or computer-generated image;",
+            "we may ask you to retake the selfie, ask a person on our team to review your photos and selfie, and decide not to verify you; and",
+            "we may require you to pass the check before we introduce you to anyone.",
+          ],
+        },
+        "The software never turns anyone down on its own: when it cannot confirm a match, a person on our team decides. Passing the check means your selfie looked like the photos you gave us. It is not an identity check or a background check. We do not verify anyone's identity documents, character, criminal history or intentions, and we do not guarantee that any member is who they say they are.",
       ],
     },
     {
       id: "how-it-works",
-      heading: "3. how introductions work",
+      heading: "5. how introductions work",
       blocks: [
-        "Based on the preferences you share, we suggest introductions to other members, usually by text message on Wednesdays. Introductions are mutual: we only connect two people when both would welcome it.",
-        "We decide who to introduce, and when, at our discretion. We do not promise any number of introductions, any particular match, or that any friendship will result. The Service is free, and we may change, pause or stop offering any part of it at any time.",
+        "Based on the preferences you share, we suggest introductions to other members, usually by text message on Wednesdays. Introductions are mutual: we only connect two people when both would welcome it. If you do not want to be introduced to a particular member again, email " + email + " and we will stop.",
+        "We decide who to introduce, and when, at our discretion. We do not promise any number of introductions, any particular match, or that any friendship will result, and we may change, pause or stop offering any part of the Service at any time.",
       ],
     },
     {
       id: "texts",
-      heading: "4. text messages",
+      heading: "6. text messages",
       blocks: [
         `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions and other account messages. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
         {
           list: [
             "Message frequency varies.",
             "Message and data rates may apply, based on your mobile plan.",
-            "Reply STOP at any time to stop receiving messages. We will send one message confirming that you have opted out. Because introductions are sent by text, opting out means you will not receive new introductions.",
+            "Reply STOP, or a similar word such as QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE or OPT OUT, at any time to stop receiving messages. You can also opt out by emailing " + email + ". We will send one message confirming that you have opted out and will honor your request promptly. Because introductions are sent by text, opting out means you will not receive new introductions.",
             "Reply HELP for help, or email " + email + ".",
             "Carriers are not liable for delayed or undelivered messages.",
           ],
         },
-        "Agreeing to receive texts is not a condition of buying anything; the Service is free. If you change or give up your mobile number, tell us or reply STOP first so we do not text the next owner of that number.",
+        "Agreeing to receive texts is not a condition of buying anything. If you change or give up your mobile number, tell us or reply STOP first so we do not text the next owner of that number.",
       ],
     },
     {
       id: "conduct",
-      heading: "5. community rules",
+      heading: "7. community rules",
       blocks: [
         "Be kind, honest and respectful. You agree not to:",
         {
           list: [
             "harass, threaten, bully, stalk, intimidate or discriminate against anyone;",
             "pursue romantic or sexual contact with people you meet through the Service;",
-            "send spam, chain messages, sales pitches or recruit people into businesses, schemes or causes;",
+            "keep contacting a member after they have asked you to stop;",
+            "send spam, chain messages or sales pitches, or recruit people into businesses, schemes or causes;",
             "ask anyone for money, financial information or other sensitive personal information;",
-            "impersonate any person or misrepresent your age, employer, school or identity;",
-            "share other members' personal information, contact details or messages without their permission;",
+            "impersonate any person, or misrepresent your age, employer, school or identity;",
+            "try to fool the face check, for example with someone else's photos, a photo or video of a face, a mask, or an edited or computer-generated image;",
+            "record, photograph or film other members without their permission, or share other members' personal information, contact details or messages without their permission;",
             "use the Service for anything illegal, or encourage others to break the law;",
             "scrape, copy, reverse engineer, overload or interfere with the Service, or use bots or automated means to access it; or",
-            "try to get around any suspension, removal or technical limit we put in place.",
+            "try to get around any suspension, removal or technical limit we put in place, including by opening another account.",
           ],
         },
-        "We may investigate suspected violations and take any action we think is appropriate, including removing you from the Service and reporting conduct to law enforcement.",
+        "We may investigate suspected violations and take any action we think is appropriate, including removing you from the Service and reporting conduct to law enforcement. We are not obligated to monitor members, messages or meetings.",
       ],
     },
     {
       id: "safety",
-      heading: "6. meeting people in person",
+      heading: "8. meeting people in person",
       blocks: [
-        "You are solely responsible for your interactions with other members, online and in person. We cannot control members' behavior and we are not responsible for it. We strongly encourage you to:",
+        "You are solely responsible for your interactions with other members, online and in person. We do not screen members beyond the email and face checks above, we cannot control members' behavior, and we are not responsible for it. We strongly encourage you to:",
         {
           list: [
             "meet for the first time in a busy public place;",
@@ -124,100 +160,117 @@ const terms: LegalDoc = {
       ],
     },
     {
-      id: "content",
-      heading: "7. your content",
+      id: "release",
+      heading: "9. problems between members",
       blocks: [
-        `"Your content" means the information you give us, such as your first name, neighborhood, preferences, the interests you type in, your answer about your perfect Saturday and your intro question. You keep ownership of your content. You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing parts of it with members you are introduced to. This license ends when your content is deleted from our systems, except for copies we must keep by law or in routine backups for a limited time.`,
-        "You promise that your content is accurate, belongs to you, and does not break the law or anyone else's rights.",
+        `If you have a dispute with another member, or with anyone you meet through the Service, it is between you and them. To the fullest extent the law allows, you release ${entity} and its owners, employees and agents from all claims, demands and damages of every kind, known or unknown, arising out of or connected with such disputes, including anything that happens when members meet. This release does not cover claims about our own gross negligence, willful misconduct or fraud, or anything else the law does not allow to be released.`,
+      ],
+    },
+    {
+      id: "content",
+      heading: "10. your content",
+      blocks: [
+        `"Your content" means the information you give us, such as your first name, neighborhood, preferences, the interests you type in, your answer about your perfect Saturday, your intro question, and the photos and selfie you give us for the face check. You keep ownership of your content.`,
+        `You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing parts of your profile with members you are introduced to. Your photos and selfie are covered by this license only for running the face check and keeping the community safe, as our Privacy Policy describes: we do not show them to other members, use them in marketing, or sell them. This license ends when your content is deleted from our systems, except for copies we must keep by law or that remain in routine backups for a limited time.`,
+        "You promise that your content is accurate, belongs to you or you have the right to share it, and does not break the law or anyone else's rights.",
       ],
     },
     {
       id: "ours",
-      heading: "8. our service and brand",
+      heading: "11. our service and brand",
       blocks: [
         `The Service, including its design, text, graphics, software and the ${name} name, belongs to ${entity} or its licensors and is protected by intellectual property laws. We give you a personal, revocable, non-transferable right to use the Service for its intended purpose under these Terms. If you send us feedback or ideas, we may use them without owing you anything.`,
       ],
     },
     {
-      id: "privacy",
-      heading: "9. privacy",
+      id: "fees",
+      heading: "12. fees",
       blocks: [
-        "Our Privacy Policy explains what we collect, how we use it and the choices you have, including how the selfie check handles your data. It is part of these Terms.",
+        "The Service is free. If we ever add paid features, we will show you the price and terms before you pay, and we will not charge you unless you agree to them.",
+      ],
+    },
+    {
+      id: "privacy",
+      heading: "13. privacy",
+      blocks: [
+        "Our Privacy Policy explains what we collect, how we use it and the choices you have, including how the face check handles your photos and selfie. It is part of these Terms.",
       ],
     },
     {
       id: "termination",
-      heading: "10. leaving or being removed",
+      heading: "14. leaving or being removed",
       blocks: [
-        `You can stop using the Service at any time. To delete your account, email ${email} from the address you signed up with. We may suspend or remove your account, or refuse service, at any time if we believe you have broken these Terms, created risk for other members or for us, or if we stop offering the Service. Sections 7 through 18 continue to apply after your account ends.`,
+        `You can stop using the Service at any time. To delete your account, email ${email} from the address you signed up with, and we will delete your information as our Privacy Policy describes. We may suspend or remove your account, or refuse service, at any time if we believe you have broken these Terms, created risk for other members or for us, or if we stop offering the Service. Sections 9 through 11 and 15 through 23 continue to apply after your account ends.`,
       ],
     },
     {
       id: "third-parties",
-      heading: "11. third-party services",
+      heading: "15. third-party services",
       blocks: [
-        "The Service relies on other companies, such as hosting, database and messaging providers, and may link to sites we do not control. We are not responsible for third-party services, and your use of them may be governed by their own terms.",
+        "The Service relies on other companies, such as hosting, database, email and messaging providers, and may link to sites we do not control. We are not responsible for third-party services, and your use of them may be governed by their own terms.",
       ],
     },
     {
       id: "disclaimers",
-      heading: "12. disclaimers",
+      heading: "16. disclaimers",
       blocks: [
-        `THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE." TO THE FULLEST EXTENT ALLOWED BY LAW, ${entity.toUpperCase()} DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, SECURE OR ERROR-FREE, OR THAT ANY INTRODUCTION WILL BE SUITABLE OR SAFE. WE MAKE NO PROMISE ABOUT THE CONDUCT OF ANY MEMBER.`,
+        `THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE." TO THE FULLEST EXTENT ALLOWED BY LAW, ${entity.toUpperCase()} DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, SECURE OR ERROR-FREE, THAT THE EMAIL OR FACE CHECK WILL BE ACCURATE, OR THAT ANY INTRODUCTION WILL BE SUITABLE OR SAFE. WE MAKE NO PROMISE ABOUT THE CONDUCT OF ANY MEMBER.`,
       ],
     },
     {
       id: "liability",
-      heading: "13. limitation of liability",
+      heading: "17. limitation of liability",
       blocks: [
         `TO THE FULLEST EXTENT ALLOWED BY LAW, ${entity.toUpperCase()} AND ITS OWNERS, EMPLOYEES AND AGENTS WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF PROFITS, DATA OR GOODWILL, OR FOR ANY DAMAGES ARISING FROM THE CONDUCT OF ANY MEMBER OR ANY MEETING BETWEEN MEMBERS, EVEN IF WE WERE TOLD SUCH DAMAGES WERE POSSIBLE. OUR TOTAL LIABILITY FOR ALL CLAIMS RELATING TO THE SERVICE IS LIMITED TO ONE HUNDRED U.S. DOLLARS (US $100).`,
-        "Some jurisdictions do not allow certain disclaimers or limits on liability, so some of the above may not apply to you. Nothing in these Terms limits liability that cannot be limited by law.",
+        "These limits do not apply to liability for our gross negligence, willful misconduct or fraud, or to any other liability that cannot be limited by law. Some states do not allow certain disclaimers or limits on liability, so some of the above may not apply to you, and nothing in these Terms takes away rights you have under consumer protection laws that cannot be waived.",
       ],
     },
     {
       id: "indemnity",
-      heading: "14. indemnity",
+      heading: "18. indemnity",
       blocks: [
-        `You agree to defend and hold harmless ${entity} and its owners, employees and agents from any claims, losses and expenses (including reasonable attorneys' fees) arising from your content, your use of the Service, your interactions with other members, or your breach of these Terms or the law.`,
+        `You agree to defend, indemnify and hold harmless ${entity} and its owners, employees and agents from any claims, losses and expenses (including reasonable attorneys' fees) arising from your content, your use of the Service, your interactions with other members, or your breach of these Terms or the law. We may take over the defense of any such claim, and you will cooperate with us.`,
       ],
     },
     {
       id: "arbitration",
-      heading: "15. dispute resolution and arbitration",
+      heading: "19. dispute resolution and arbitration",
       blocks: [
         `Informal resolution first. Before starting any claim, you agree to email ${email} with your name, contact details and a description of the dispute, and to try in good faith to resolve it with us for at least 60 days. We will do the same before bringing a claim against you.`,
         "Binding arbitration. If we cannot resolve the dispute informally, you and we agree that any dispute, claim or controversy arising out of or relating to these Terms or the Service (including whether it must be arbitrated) will be resolved by binding individual arbitration administered by the American Arbitration Association (AAA) under its Consumer Arbitration Rules, before a single arbitrator. The Federal Arbitration Act governs this section. Hearings may take place by video or phone, or in the county where you live. Payment of arbitration fees will follow the AAA Consumer Arbitration Rules.",
+        "Mass filings. If 25 or more demands for arbitration that raise similar claims are filed against us, or by us, using the same or coordinated lawyers or organizations, the AAA's supplementary rules and fee schedule for mass arbitrations will apply to them.",
         "Exceptions. Either party may bring an individual claim in small claims court if it qualifies, and either party may ask a court for an injunction to stop infringement or misuse of intellectual property.",
         "Class action waiver. You and we may only bring claims in an individual capacity, and not as a plaintiff or class member in any class, collective or representative proceeding. The arbitrator may not combine more than one person's claims. If this waiver is found unenforceable for a particular claim, that claim (and only that claim) must be decided in court, after any individual arbitration is finished.",
         `Opting out. You can reject this arbitration agreement by emailing ${email} within 30 days after you first agree to these Terms, with the subject line "Arbitration Opt-Out" and your name and the email address you signed up with. Opting out does not affect any other part of these Terms.`,
-        `Jury trial waiver. If a dispute is decided in court rather than arbitration, you and we waive any right to a jury trial to the extent the law allows.`,
+        "Jury trial waiver. If a dispute is decided in court rather than arbitration, you and we waive any right to a jury trial to the extent the law allows.",
       ],
     },
     {
       id: "law",
-      heading: "16. governing law and venue",
+      heading: "20. governing law and venue",
       blocks: [
-        `These Terms are governed by the laws of the Commonwealth of ${governingState}, without regard to its conflict-of-law rules, except that Section 15 is governed by the Federal Arbitration Act. Any claim not subject to arbitration must be brought in the state or federal courts located in ${venue}, and you and we consent to their jurisdiction.`,
+        `These Terms are governed by the laws of the Commonwealth of ${governingState}, without regard to its conflict-of-law rules, except that Section 19 is governed by the Federal Arbitration Act. Any claim not subject to arbitration must be brought in the state or federal courts located in ${venue}, and you and we consent to their jurisdiction.`,
       ],
     },
     {
       id: "changes",
-      heading: "17. changes to these terms",
+      heading: "21. changes to these terms",
       blocks: [
-        "We may update these Terms from time to time. We will post the new version on this page and change the date at the top. If a change is material, we will give you reasonable notice, for example by text or email, before it takes effect. If you keep using the Service after the change takes effect, you accept the updated Terms. Changes to Section 15 will not apply to disputes we already knew about before the change.",
+        "We may update these Terms from time to time. We will post the new version on this page and change the date at the top. If a change is material, we will give you reasonable notice, for example by text or email, before it takes effect. If you keep using the Service after the change takes effect, you accept the updated Terms. Changes to Section 19 will not apply to disputes we already knew about before the change.",
       ],
     },
     {
       id: "general",
-      heading: "18. general",
+      heading: "22. general",
       blocks: [
         "These Terms, together with the Privacy Policy and Cookie Policy, are the entire agreement between you and us about the Service. If any part is found unenforceable, the rest stays in effect. Our failure to enforce a provision is not a waiver. You may not assign these Terms without our consent; we may assign them in connection with a merger, sale or reorganization. Nothing in these Terms creates a partnership, employment or agency relationship.",
+        "You agree that we may send you notices and other communications electronically, by email, by text or by posting them on the Service, and that they satisfy any legal requirement that a communication be in writing. We are not responsible for delays or failures caused by events beyond our reasonable control. Section headings are for convenience only.",
       ],
     },
     {
       id: "contact",
-      heading: "19. contact",
-      blocks: [`Questions about these Terms? Email ${entity} at ${email}.`],
+      heading: "23. contact",
+      blocks: [`Questions about these Terms, or a legal notice for us? Email ${entity} at ${email}.`],
     },
   ],
 };
