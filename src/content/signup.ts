@@ -178,7 +178,7 @@ export const chatCopy = {
     done: (name: string, email: string) => [
       `that's everything, ${name}!`,
       `i just emailed a link to ${email}. tap it within ${VERIFY_TTL_MINUTES} minutes to confirm it's you`,
-      "then watch for a text with your selfie check. your first intro lands on a wednesday",
+      "then add a few photos and take a quick selfie so we know they're you. your first intro lands on a wednesday",
     ],
   },
 

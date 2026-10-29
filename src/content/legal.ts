@@ -49,7 +49,7 @@ const terms: LegalDoc = {
       id: "account",
       heading: "2. your account and verification",
       blocks: [
-        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. We may also ask you to complete a live selfie check so we can confirm you are a real person. You agree to:`,
+        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. After you confirm your email, we ask you to upload photos of yourself and take a live selfie so we can confirm you are a real person and that the photos show you. You agree to:`,
         {
           list: [
             "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
@@ -73,7 +73,7 @@ const terms: LegalDoc = {
       id: "texts",
       heading: "4. text messages",
       blocks: [
-        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions, your selfie-check link and other account messages. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
+        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions and other account messages. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
         {
           list: [
             "Message frequency varies.",
@@ -156,7 +156,7 @@ const terms: LegalDoc = {
       id: "third-parties",
       heading: "11. third-party services",
       blocks: [
-        "The Service relies on other companies, such as hosting, database, messaging and identity-verification providers, and may link to sites we do not control. We are not responsible for third-party services, and your use of them may be governed by their own terms.",
+        "The Service relies on other companies, such as hosting, database and messaging providers, and may link to sites we do not control. We are not responsible for third-party services, and your use of them may be governed by their own terms.",
       ],
     },
     {
@@ -238,7 +238,7 @@ const privacy: LegalDoc = {
           list: [
             "Email address: your work or school email, used to confirm you are a real person and to contact you about your account. We never email your coworkers or classmates.",
             "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used.",
-            "Mobile phone number: used to text you introductions, your selfie-check link and account messages.",
+            "Mobile phone number: used to text you introductions and account messages.",
             "First name: shown to members you are introduced to.",
             "Birthday: used to confirm you are 18 or older and to work out your age for matching. Members you are introduced to may see your age, never your birth date.",
             "Neighborhood and how far you would travel: used to suggest friends near you.",
@@ -246,6 +246,7 @@ const privacy: LegalDoc = {
             "Life updates (optional): if you choose to tell us, things like a new job, a new baby or being recently single, used only to suggest friends in a similar season of life.",
             "Your intro question (optional): a question you would like a new friend to ask you. We include it in your introductions, so members you are introduced to see it.",
             "Confirmations: that you agreed to receive texts, with the time you agreed.",
+            "Photos of you and a live selfie, for the photo and selfie check in section 2, with the time you agreed to it and its result.",
             "Messages you send us, for example by text or email.",
           ],
         },
@@ -262,15 +263,19 @@ const privacy: LegalDoc = {
     },
     {
       id: "selfie",
-      heading: "2. selfie check",
+      heading: "2. photo and selfie check",
       blocks: [
-        "To keep the community real, after you sign up we may text you a link to take a live selfie, which is used to confirm you are a real, live and unique person. This check may use facial geometry, which some laws treat as biometric information. We will ask for your clear consent before the check, and:",
+        "To keep the community real, right after you confirm your email we ask you to upload 1 to 3 photos of yourself and take a live selfie, turning your head when asked. We compare the selfie with your photos to confirm you are a real, live person and that the photos show you. The comparison uses the geometry of your face, which some laws treat as biometric information. We ask for your clear consent before we process any photo, and:",
         {
           list: [
-            "the check is performed by an identity-verification provider acting on our behalf, and only the result (passed or not passed) is stored with your account;",
-            "we do not store your selfie, a face template or any other biometric identifier, and we do not use them for any other purpose;",
-            "our provider is required to permanently delete the selfie and any biometric data as soon as the check is complete, and in any case within 30 days; and",
-            "we never sell, lease, trade or otherwise profit from biometric information.",
+            "we run the check ourselves, with open-source software on our hosting provider's servers. No identity-verification company receives your photos or selfie;",
+            "your camera turns on only when you tap to start, and only the still frames you snap are sent to us. We never record video or sound;",
+            "we turn a face into numbers only for the moment of the comparison and never store them. We keep no face template or other biometric identifier;",
+            "we keep your photos (re-saved without their embedded data, such as location), the result (passed, waiting for review or not passed), a single match score that cannot be used to recognize you, and the time you agreed;",
+            "if the result is clear, we do not keep your selfie at all. If it is a close call, or the check still fails after one retake, a person on our team compares your selfie with your photos. We keep that selfie only for the review and delete it once they decide, and in any case within 30 days;",
+            "if you cannot use a camera, you can send your photos for a person to review instead;",
+            "if we cannot verify you, we delete your photos and any selfie within a few days of the decision. If you do not finish the check, we delete your photos within 9 days of starting it;",
+            "we use your photos, selfie and result only to run this check and keep the community safe, and we never sell, lease, trade or otherwise profit from them or from biometric information.",
           ],
         },
       ],
@@ -281,7 +286,7 @@ const privacy: LegalDoc = {
       blocks: [
         {
           list: [
-            "To create and verify your account and keep it secure, including emailing you a link to confirm your email address.",
+            "To create and verify your account and keep it secure, including emailing you a link to confirm your email address and running the photo and selfie check in section 2.",
             "To suggest and send introductions that match your preferences.",
             "To text and email you about introductions, your account and changes to the Service.",
             "To keep members safe, investigate reports, and prevent fraud, spam and abuse.",
@@ -299,7 +304,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Members you are introduced to see your first name, your age (never your birth date), your intro question if you wrote one, and the other profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
-            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you), our text-message provider and our identity-verification provider. They may only use it to provide services to us.",
+            "Service providers that process data on our behalf under contract, such as Vercel (website hosting, including the servers that run the photo and selfie check), Supabase (database and file storage, which holds your photos and any selfie kept for review), Resend (email delivery, which receives your email address and the confirmation email we send you) and our text-message provider. They may only use it to provide services to us.",
             "Authorities or others when we believe in good faith it is required by law, or needed to protect someone's safety or our rights.",
             "A buyer or successor if we are involved in a merger, acquisition or sale of assets, subject to this policy.",
           ],
@@ -317,6 +322,9 @@ const privacy: LegalDoc = {
             "Waitlist emails from people who never finish signing up: up to 12 months from when you first gave us your email, then deleted.",
             "Sign-ups whose email is never confirmed: deleted 7 days after you sign up.",
             `Email confirmation links: each link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. We delete the record of a used or expired link about a day later.`,
+            "Photos for the photo and selfie check: while your account is open. Deleted within a few days if we cannot verify you, and within 9 days of starting if you do not finish the check.",
+            "Selfies: not kept after a clear result. A selfie kept for a person's review is deleted once they decide, and in any case within 30 days.",
+            "The result, match score and consent time of your photo and selfie check: while your account is open.",
             "Records of your text-message consent and opt-outs: for as long as the law requires, typically up to 4 years, to show we followed texting rules.",
             "Backups: deleted data may stay in encrypted backups for up to 30 more days before it is overwritten.",
           ],
@@ -331,7 +339,7 @@ const privacy: LegalDoc = {
           list: [
             "Texts: reply STOP to any message to stop texts, or HELP for help.",
             `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. This is also how you change your profile: submitting the sign-up form again keeps your original answers.`,
-            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email kept in session storage for the resend button is removed when you close the tab.",
+            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email kept in session storage for the resend button, and the code for your photo and selfie check, are removed when you close the tab.",
           ],
         },
         "Depending on where you live, you may have additional rights, such as to know what we hold about you, to get a copy, to correct or delete it, and to appeal our decision on a request. You can use any of these rights by emailing us. We will verify your request by confirming you control the email address on the account, and we will not treat you differently for using your rights. Because we do not sell or share personal information for targeted advertising, we treat Global Privacy Control signals as a confirmation of that choice.",
@@ -396,6 +404,7 @@ const cookies: LegalDoc = {
             "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you submit your email or the sign-up form.",
             "Sign-up hand-off (page address, essential): your email and campaign parameters are carried from the landing page to the sign-up page in the page address so you do not have to type them again.",
             "Resend button (session storage, essential): after you sign up, we keep your email under the key \"bestie_verify_email\" in your browser's session storage so the \"send me a new link\" button knows where to send it. It is never put in a page address, and your browser deletes it when you close the tab.",
+            "Photo and selfie check (session storage, essential): after you confirm your email, we keep a one-time code under the key \"bestie_face_token\" in your browser's session storage so the photo and selfie pages know which check is yours. It is never put in a page address, it stops working 24 hours after you confirm, and your browser deletes it when you close the tab.",
           ],
         },
         "We do not currently set any advertising or analytics cookies, and we do not load third-party ad pixels or analytics scripts. If we add any in the future, we will update this policy first and, where the law requires, ask for your consent.",
