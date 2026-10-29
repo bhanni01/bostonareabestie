@@ -224,8 +224,4 @@ docs/                      DATABASE.md (schema, retention SQL, deploy checklist)
 vercel.json                cron schedule for /api/cron/keepalive
 ```
 
-## Reference site
 
-The layout and funnel mirror bayareabestie.com, studied with REA (a reverse-engineering toolkit).
-Brand, copy and backend are ours. What we copied, what we changed and what we left out:
-[docs/REA-FINDINGS.md](docs/REA-FINDINGS.md).
