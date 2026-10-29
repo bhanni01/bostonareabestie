@@ -67,6 +67,11 @@ export const signupLimiter = createMemoryRateLimiter({ limit: 3, windowMs: MINUT
 export const verifyLimiter = createMemoryRateLimiter({ limit: 10, windowMs: MINUTE });
 // "send me a new link". The per-email cap (3/hour) lives in SQL; this one is per IP.
 export const resendLimiter = createMemoryRateLimiter({ limit: 3, windowMs: MINUTE });
+// Face check (/api/face-check/*). Every request runs the face models, so these are about CPU.
+// Per IP, shared by the three routes: a full check is about 3 photos + 2 challenges + 2 selfies.
+export const faceIpLimiter = createMemoryRateLimiter({ limit: 20, windowMs: MINUTE });
+// Per face-check token (keyed by its hash), per route.
+export const faceTokenLimiter = createMemoryRateLimiter({ limit: 30, windowMs: 60 * MINUTE });
 
 export function rateLimitKey(route: string, ip: string): string {
   return `${route}:${ip}`;

@@ -17,6 +17,8 @@ export const RETAKE_BELOW = 0.3;
 export const SAME_SESSION_MIN = 0.6;
 /** YuNet confidence for a face to count. */
 export const DETECT_MIN_SCORE = 0.8;
+/** Narrowest face we accept, in pixels of the resized image. SFace works on 112x112 crops. */
+export const MIN_FACE_PX = 80;
 
 // Head turn, as yawRatio() (nose offset in eye distances). A 20 degree turn is roughly 0.15; facing the
 // camera stays under about 0.05. Confirm on real phones.

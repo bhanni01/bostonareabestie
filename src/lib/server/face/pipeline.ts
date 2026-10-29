@@ -2,7 +2,7 @@ import "server-only";
 
 import { Tensor } from "onnxruntime-node";
 import sharp from "sharp";
-import { DETECT_MIN_SCORE } from "@/lib/server/face/bands";
+import { DETECT_MIN_SCORE, MIN_FACE_PX } from "@/lib/server/face/bands";
 import {
   alignCrop,
   ALIGN_SIZE,
@@ -43,6 +43,38 @@ export async function decodeImage(bytes: Uint8Array): Promise<RgbImage> {
     if (err instanceof NotAnImageError) throw err;
     throw new NotAnImageError("could not decode image");
   }
+}
+
+/**
+ * Decodes, shrinks to at most `maxSide` on the longest side, and re-encodes as JPEG. The JPEG is
+ * built from raw pixels, so no EXIF (GPS, camera, timestamps) survives. Detect faces on `image`:
+ * it is exactly what gets stored.
+ */
+export async function prepareImage(bytes: Uint8Array, maxSide: number): Promise<{ image: RgbImage; jpeg: Uint8Array }> {
+  let image = await decodeImage(bytes);
+  const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+  if (scale < 1) {
+    const { data, info } = await sharp(image.data, { raw: { width: image.width, height: image.height, channels: 3 } })
+      .resize(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    image = { data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength), width: info.width, height: info.height };
+  }
+  const jpeg = await sharp(image.data, { raw: { width: image.width, height: image.height, channels: 3 } })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  return { image, jpeg: new Uint8Array(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength) };
+}
+
+export type SoleFace = { ok: true; face: Face } | { ok: false; reason: "no_face" | "many_faces" | "face_too_small" };
+
+/** The one face a photo or selfie frame must have: exactly one, at least MIN_FACE_PX wide. */
+export function soleFace(faces: readonly Face[]): SoleFace {
+  if (faces.length === 0) return { ok: false, reason: "no_face" };
+  if (faces.length > 1) return { ok: false, reason: "many_faces" };
+  const [face] = faces;
+  if (face.box[2] < MIN_FACE_PX) return { ok: false, reason: "face_too_small" };
+  return { ok: true, face };
 }
 
 /** Every face YuNet finds with confidence at least DETECT_MIN_SCORE, best first. */

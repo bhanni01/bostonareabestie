@@ -13,6 +13,15 @@ export const CHALLENGE_TTL_SECONDS = 120;
 /** Selfie tries before a low score goes to a human instead: the first try plus one retake. */
 export const MAX_SELFIE_ATTEMPTS = 2;
 
+// Vercel refuses request bodies over 4.5 MB, so the browser shrinks images before sending them,
+// one photo per request, and the server caps every face-check body at MAX_UPLOAD_BYTES.
+/** Longest side of a stored photo, in pixels. The browser resizes to this, the server enforces it. */
+export const PHOTO_MAX_SIDE = 1600;
+/** Longest side of a selfie frame, in pixels. */
+export const SELFIE_MAX_SIDE = 720;
+/** Byte cap for any face-check request body (JSON with base64 images). */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
 export const CHALLENGE_STEPS = ["straight", "left", "right"] as const;
 export type ChallengeStep = (typeof CHALLENGE_STEPS)[number];
 
