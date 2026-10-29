@@ -1,6 +1,13 @@
 import "server-only";
 
-import { CHALLENGE_TTL_SECONDS, FACE_CHECK_TTL_HOURS, type ChallengeStep } from "@/lib/face-check";
+import {
+  CHALLENGE_STEPS,
+  CHALLENGE_TTL_SECONDS,
+  FACE_CHECK_TTL_HOURS,
+  MAX_PHOTOS,
+  MAX_SELFIE_ATTEMPTS,
+  type ChallengeStep,
+} from "@/lib/face-check";
 import {
   getStore,
   getSupabaseStore,
@@ -8,6 +15,7 @@ import {
   storeErrorFields,
   type CreateFaceCheckStatus,
   type FaceCheck,
+  type FaceFilesDue,
   type FaceResult,
 } from "@/lib/server/store";
 import { generateToken } from "@/lib/server/verification";
@@ -42,6 +50,51 @@ export function facePhotoPath(checkId: number, slot: number): string {
 /** Bucket path of one selfie frame. Kept only while a human reviews the check. */
 export function faceSelfiePath(checkId: number, attempt: number, step: ChallengeStep): string {
   return `${checkId}/selfie-${attempt}-${step}.jpg`;
+}
+
+/** Every path a check's files can have for a retention scope. Deleting a missing path is a no-op. */
+export function faceFilePaths(checkId: number, scope: FaceFilesDue["scope"]): string[] {
+  const selfies = Array.from({ length: MAX_SELFIE_ATTEMPTS }, (_, a) =>
+    CHALLENGE_STEPS.map((step) => faceSelfiePath(checkId, a + 1, step)),
+  ).flat();
+  if (scope === "selfies") return selfies;
+  return [...Array.from({ length: MAX_PHOTOS }, (_, i) => facePhotoPath(checkId, i + 1)), ...selfies];
+}
+
+// ---- Retention (called by /api/cron/keepalive) ------------------------------
+
+export type FaceRetentionStore = {
+  faceFilesDue(limit: number): Promise<FaceFilesDue[]>;
+  markFaceFilesDeleted(ids: readonly number[], scope: FaceFilesDue["scope"]): Promise<number>;
+  deleteFaceFiles(paths: readonly string[]): Promise<void>;
+};
+
+/** paths: Storage paths asked to be deleted (missing ones are no-ops, so not a file count). */
+export type FaceRetention = { checks: number; paths: number };
+
+/** Checks handled per cron run. Daily runs clear any backlog over a few days. */
+const PURGE_BATCH = 100;
+/** Paths per Storage delete request. */
+const DELETE_CHUNK = 100;
+
+/**
+ * Deletes face files that are due (public.face_files_due), then marks those checks done. Always
+ * deletes, with no dry run, because the privacy policy promises selfie frames are gone within
+ * 30 days. A check is marked only after its files are gone, so a failed delete retries tomorrow.
+ * Throws on any store failure; the cron logs it and carries on.
+ */
+export async function purgeFaceFiles(store: FaceRetentionStore): Promise<FaceRetention> {
+  const due = await store.faceFilesDue(PURGE_BATCH);
+  let requested = 0;
+  for (const scope of ["all", "selfies"] as const) {
+    const ids = due.filter((d) => d.scope === scope).map((d) => d.id);
+    if (ids.length === 0) continue;
+    const paths = ids.flatMap((id) => faceFilePaths(id, scope));
+    for (let i = 0; i < paths.length; i += DELETE_CHUNK) await store.deleteFaceFiles(paths.slice(i, i + DELETE_CHUNK));
+    await store.markFaceFilesDeleted(ids, scope);
+    requested += paths.length;
+  }
+  return { checks: due.length, paths: requested };
 }
 
 // ---- Development store ------------------------------------------------------

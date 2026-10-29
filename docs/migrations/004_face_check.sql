@@ -5,6 +5,8 @@
 -- Every line is under 90 characters so a terminal can't cut one in half.
 --
 -- Run this BEFORE deploying the face check. Needs 002 (email_verifications).
+-- Face files are deleted by /api/cron/keepalive every day (section 12), with no dry
+-- run: the privacy policy promises selfie frames are gone within 30 days.
 --
 -- Keep in sync with src/lib/face-check.ts:
 --   token lifetime      24 hours   (FACE_CHECK_TTL_HOURS)
@@ -47,6 +49,9 @@ create table if not exists public.face_checks (
     check (review_reason in ('grey_zone', 'retakes_used', 'no_camera')),
   decided_at           timestamptz,
   decided_by           text check (decided_by in ('auto', 'human')),
+  -- Retention: when the cron deleted this check's files from Storage.
+  selfies_deleted_at   timestamptz,
+  photos_deleted_at    timestamptz,
   created_at           timestamptz not null default now()
 );
 
@@ -314,7 +319,70 @@ begin
 end;
 $$;
 
--- 12. Supabase grants EXECUTE on new functions to anon/authenticated by default.
+-- 12. Retention for /api/cron/keepalive. SQL can't delete Storage files, so the cron
+-- asks which checks have files due, deletes them through the Storage API, then marks
+-- them. Checks due, oldest first, with what to delete:
+--   'all'      every file: the check failed, or was left open 7 days past expiry
+--   'selfies'  selfie frames kept for a reviewer: a human decided, or 30 days passed
+create or replace function public.face_files_due(
+  p_limit integer default 100
+)
+returns table (id bigint, scope text)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select c.id,
+         case
+           when c.status = 'failed'
+             or (c.status = 'open' and c.expires_at < now() - interval '7 days')
+           then 'all'
+           else 'selfies'
+         end
+  from public.face_checks c
+  where (c.photos_deleted_at is null
+         and (c.status = 'failed'
+              or (c.status = 'open'
+                  and c.expires_at < now() - interval '7 days')))
+     or (c.selfies_deleted_at is null
+         and c.review_reason in ('grey_zone', 'retakes_used')
+         and (c.decided_by = 'human'
+              or c.created_at < now() - interval '30 days'))
+  order by c.created_at
+  limit greatest(p_limit, 0);
+$$;
+
+-- Record that the cron deleted the files. 'all' covers the selfie frames too.
+-- Returns how many checks it marked.
+create or replace function public.mark_face_files_deleted(
+  p_ids bigint[],
+  p_scope text
+)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  if p_scope not in ('all', 'selfies') then
+    raise exception 'mark_face_files_deleted: bad scope %', p_scope;
+  end if;
+  update public.face_checks
+     set selfies_deleted_at = coalesce(selfies_deleted_at, now()),
+         photos_deleted_at = case
+           when p_scope = 'all' then coalesce(photos_deleted_at, now())
+           else photos_deleted_at
+         end
+   where id = any (p_ids);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+-- 13. Supabase grants EXECUTE on new functions to anon/authenticated by default.
 -- Only the server (service_role) may call these. decide_face_check is for the
 -- SQL Editor, which runs as postgres.
 revoke all on function public.create_face_check(text, text)
@@ -352,6 +420,16 @@ revoke all on function
   from public, anon, authenticated;
 grant execute on function
   public.save_face_result(bigint, smallint, smallint, text, real, text)
+  to service_role;
+
+revoke all on function public.face_files_due(integer)
+  from public, anon, authenticated;
+grant execute on function public.face_files_due(integer)
+  to service_role;
+
+revoke all on function public.mark_face_files_deleted(bigint[], text)
+  from public, anon, authenticated;
+grant execute on function public.mark_face_files_deleted(bigint[], text)
   to service_role;
 
 revoke all on function public.decide_face_check(bigint, boolean)

@@ -4,7 +4,9 @@ import {
   createMemoryFaceCheckStore,
   facePhotoPath,
   faceSelfiePath,
+  faceFilePaths,
   getFaceCheckStore,
+  purgeFaceFiles,
   startFaceCheck,
 } from "@/lib/server/face-check";
 import { getSupabaseStore, StoreWriteError } from "@/lib/server/store";
@@ -136,6 +138,38 @@ describe("getFaceCheckStore", () => {
     vi.stubEnv("SIGNUP_WEBHOOK_URL", "");
     vi.stubEnv("NODE_ENV", "production");
     expect(getFaceCheckStore()).toBeNull();
+  });
+});
+
+describe("purgeFaceFiles", () => {
+  it("lists every possible file per scope", () => {
+    expect(faceFilePaths(3, "selfies")).toHaveLength(6);
+    expect(faceFilePaths(3, "all")).toEqual(["3/photo-1.jpg", "3/photo-2.jpg", "3/photo-3.jpg", ...faceFilePaths(3, "selfies")]);
+  });
+
+  it("deletes in chunks of 100 paths and marks each scope after its deletes", async () => {
+    const events: string[] = [];
+    const store = {
+      faceFilesDue: async () => Array.from({ length: 20 }, (_, i) => ({ id: i + 1, scope: "all" as const })),
+      deleteFaceFiles: async (paths: readonly string[]) => void events.push(`delete ${paths.length}`),
+      markFaceFilesDeleted: async (ids: readonly number[], scope: string) => {
+        events.push(`mark ${ids.length} ${scope}`);
+        return ids.length;
+      },
+    };
+    await expect(purgeFaceFiles(store)).resolves.toEqual({ checks: 20, paths: 180 });
+    expect(events).toEqual(["delete 100", "delete 80", "mark 20 all"]);
+  });
+
+  it("does nothing when nothing is due", async () => {
+    const store = {
+      faceFilesDue: async () => [],
+      deleteFaceFiles: vi.fn(async () => undefined),
+      markFaceFilesDeleted: vi.fn(async () => 0),
+    };
+    await expect(purgeFaceFiles(store)).resolves.toEqual({ checks: 0, paths: 0 });
+    expect(store.deleteFaceFiles).not.toHaveBeenCalled();
+    expect(store.markFaceFilesDeleted).not.toHaveBeenCalled();
   });
 });
 

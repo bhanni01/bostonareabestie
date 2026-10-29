@@ -289,6 +289,15 @@ export type FaceResult = {
 /** Private Storage bucket for photos and selfie frames, created by migration 004. */
 export const FACE_BUCKET = "face-checks";
 
+/** A check with files due for deletion (public.face_files_due). "all" includes the photos. */
+export type FaceFilesDue = { id: number; scope: "all" | "selfies" };
+
+function isFaceFilesDue(v: unknown): v is FaceFilesDue {
+  if (!v || typeof v !== "object") return false;
+  const { id, scope } = v as Record<string, unknown>;
+  return typeof id === "number" && Number.isSafeInteger(id) && (scope === "all" || scope === "selfies");
+}
+
 function isSlotList(v: unknown): v is number[] {
   return Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 1 && n <= 3);
 }
@@ -487,6 +496,19 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
         false,
       );
       return body === true;
+    },
+
+    /** Calls public.face_files_due: checks whose Storage files are due for deletion. A read. */
+    async faceFilesDue(limit: number): Promise<FaceFilesDue[]> {
+      const body = await rpc("face_files_due", { p_limit: limit }, true);
+      if (Array.isArray(body) && body.every(isFaceFilesDue)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /** Calls public.mark_face_files_deleted. Idempotent (keeps the first time), so retried. */
+    async markFaceFilesDeleted(ids: readonly number[], scope: FaceFilesDue["scope"]): Promise<number> {
+      const body = await rpc("mark_face_files_deleted", { p_ids: ids, p_scope: scope }, true);
+      return typeof body === "number" ? body : 0;
     },
 
     /** Uploads a JPEG to the private bucket, replacing any file at that path. Idempotent. */
