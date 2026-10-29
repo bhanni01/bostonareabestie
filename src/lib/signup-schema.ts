@@ -1,7 +1,17 @@
-// Signup payload validation shared by the /signup form and POST /api/signup.
+// Signup payload validation shared by the /signup chat and POST /api/signup.
 // Hand-written on purpose (no schema library). Safe to import on the client.
 
 import { bestieTypes, emailFormCopy, neighborhoods } from "@/content/landing";
+import {
+  availabilityOptions,
+  frequencyOptions,
+  hangSizeOptions,
+  lifeNowOptions,
+  plannerOptions,
+  socialBatteryOptions,
+  tenureOptions,
+  travelOptions,
+} from "@/content/signup";
 import { checkWorkEmail } from "@/lib/email";
 import { charLength, cleanText } from "@/lib/text";
 
@@ -12,7 +22,18 @@ export const MEET_OPTIONS = [
   { value: "everyone", label: "everyone" },
 ] as const;
 
-export type Meet = (typeof MEET_OPTIONS)[number]["value"];
+type Option = { readonly value: string; readonly label: string };
+type ValueOf<T extends readonly Option[]> = T[number]["value"];
+
+export type Meet = ValueOf<typeof MEET_OPTIONS>;
+export type Travel = ValueOf<typeof travelOptions>;
+export type Tenure = ValueOf<typeof tenureOptions>;
+export type LifeNow = ValueOf<typeof lifeNowOptions>;
+export type HangSize = ValueOf<typeof hangSizeOptions>;
+export type SocialBattery = ValueOf<typeof socialBatteryOptions>;
+export type Availability = ValueOf<typeof availabilityOptions>;
+export type Frequency = ValueOf<typeof frequencyOptions>;
+export type Planner = ValueOf<typeof plannerOptions>;
 export type Neighborhood = (typeof neighborhoods)[number];
 export type BestieType = (typeof bestieTypes.items)[number];
 
@@ -22,6 +43,13 @@ export const LIMITS = {
   firstNameMax: 40,
   saturdayMax: 280,
   bestieTypesMax: 5,
+  interestsMin: 3,
+  interestsMax: 20,
+  interestMax: 32,
+  icebreakerMax: 140,
+  ageMin: 18,
+  ageMax: 60,
+  oldestAge: 120,
   attributionKeysMax: 20,
   attributionValueMax: 200,
   attributionKeyMax: 64,
@@ -31,11 +59,24 @@ export type SignupData = {
   firstName: string;
   email: string;
   phone: string; // E.164, e.g. +16175550123
+  birthDate: string; // YYYY-MM-DD
   meet: Meet;
   neighborhood: Neighborhood;
+  travel: Travel;
+  tenure: Tenure;
+  lifeNow: LifeNow[];
+  ageMin: number;
+  ageMax: number;
   bestieTypes: BestieType[];
+  interests: string[];
   saturday: string;
-  ageConfirmed: true;
+  hangSize: HangSize;
+  socialBattery: SocialBattery;
+  availability: Availability[];
+  frequency: Frequency;
+  planner: Planner;
+  icebreaker: string;
+  ageConfirmed: true; // derived from birthDate
   smsConsent: true;
   attribution?: Record<string, string>;
 };
@@ -48,19 +89,51 @@ export type SignupResult =
   | { ok: true; data: SignupData }
   | { ok: false; errors: SignupErrors };
 
-/** Field order, used to focus the first invalid field. */
+/** Question order in the chat, used to send someone back to the first answer that needs a fix. */
 export const SIGNUP_FIELDS: readonly SignupField[] = [
   "email",
   "firstName",
-  "phone",
-  "meet",
-  "neighborhood",
-  "bestieTypes",
-  "saturday",
+  "birthDate",
   "ageConfirmed",
+  "neighborhood",
+  "travel",
+  "tenure",
+  "lifeNow",
+  "meet",
+  "ageMin",
+  "ageMax",
+  "bestieTypes",
+  "interests",
+  "saturday",
+  "hangSize",
+  "socialBattery",
+  "availability",
+  "frequency",
+  "planner",
+  "phone",
   "smsConsent",
+  "icebreaker",
   "attribution",
 ];
+
+/** Field messages that can come from more than one place (the chat shows them inline). */
+export const SIGNUP_MESSAGES = {
+  firstNameMissing: "tell us your first name",
+  firstNameLong: `keep it under ${LIMITS.firstNameMax} characters`,
+  birthDateMissing: "add your birthday as MM / DD / YYYY",
+  birthDateImpossible: "that date doesn't exist. check the month and day.",
+  underAge: "you need to be 18 or older to join",
+  phoneMissing: "add your mobile number so we can text you intros",
+  phoneInvalid: "enter a 10-digit us mobile number",
+  smsConsent: "we need your ok to text you intros",
+  interestsFew: `pick at least ${LIMITS.interestsMin} things you're into`,
+  interestsMany: `pick up to ${LIMITS.interestsMax}`,
+  interestLong: `use a word or two, up to ${LIMITS.interestMax} characters`,
+  ageRange: "pick an age range from 18 to 60+",
+  icebreakerLong: `keep it under ${LIMITS.icebreakerMax} characters`,
+  pickOne: "pick one of the options",
+  pickFromList: "pick from the options shown",
+} as const;
 
 const MEET_VALUES: ReadonlySet<string> = new Set(MEET_OPTIONS.map((o) => o.value));
 const NEIGHBORHOODS: ReadonlySet<string> = new Set(neighborhoods);
@@ -74,6 +147,24 @@ function isNeighborhood(v: string): v is Neighborhood {
 }
 function isBestieType(v: string): v is BestieType {
   return BESTIE_TYPES.has(v);
+}
+
+/** The option's value when `v` is one of them, else null. */
+function oneOf<T extends string>(options: readonly { readonly value: T }[], v: unknown): T | null {
+  if (typeof v !== "string") return null;
+  return options.find((o) => o.value === v)?.value ?? null;
+}
+
+/** Deduped values in the order given, or null if `v` is not an array of known values. */
+function someOf<T extends string>(options: readonly { readonly value: T }[], v: unknown): T[] | null {
+  if (!Array.isArray(v) || v.length > options.length * 2) return null;
+  const out: T[] = [];
+  for (const item of v) {
+    const value = oneOf(options, item);
+    if (value === null) return null;
+    if (!out.includes(value)) out.push(value);
+  }
+  return out;
 }
 
 /**
@@ -92,6 +183,85 @@ export function normalizeUsPhone(raw: string): string | null {
   // NANP: area code and exchange can't start with 0 or 1.
   if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) return null;
   return `+1${digits}`;
+}
+
+// RegExp constructor because \p{...} needs ES2018 and tsconfig targets ES2017.
+const HAS_LETTER_OR_DIGIT = new RegExp("[\\p{L}\\p{N}]", "u");
+
+export type Check<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function checkFirstName(raw: unknown): Check<string> {
+  const firstName = cleanText(typeof raw === "string" ? raw : "").replace(/\s+/g, " ");
+  // A name needs at least one letter or digit: "   ", "​" or "..." don't count.
+  if (!HAS_LETTER_OR_DIGIT.test(firstName)) return { ok: false, error: SIGNUP_MESSAGES.firstNameMissing };
+  if (charLength(firstName) > LIMITS.firstNameMax) return { ok: false, error: SIGNUP_MESSAGES.firstNameLong };
+  return { ok: true, value: firstName };
+}
+
+/**
+ * A YYYY-MM-DD birth date for someone 18 to 120 years old on `today` (UTC). Returns the
+ * same string and the age. UTC is ahead of Boston, so the server is never stricter than
+ * the browser on someone's 18th birthday.
+ */
+export function checkBirthDate(raw: unknown, today: Date = new Date()): Check<string> & { age?: number } {
+  const m = typeof raw === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw) : null;
+  if (!m) return { ok: false, error: SIGNUP_MESSAGES.birthDateMissing };
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    year < 1900 ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return { ok: false, error: SIGNUP_MESSAGES.birthDateImpossible };
+  }
+  const ty = today.getUTCFullYear();
+  const tm = today.getUTCMonth() + 1;
+  const td = today.getUTCDate();
+  let age = ty - year;
+  if (tm < month || (tm === month && td < day)) age -= 1;
+  if (age < 0 || age > LIMITS.oldestAge) return { ok: false, error: SIGNUP_MESSAGES.birthDateImpossible };
+  if (age < 18) return { ok: false, error: SIGNUP_MESSAGES.underAge };
+  return { ok: true, value: m[0], age };
+}
+
+/** Lowercase, cleaned, 1..32 code points with a letter or digit, or null. */
+export function normalizeInterest(raw: string): string | null {
+  const v = cleanText(raw).replace(/\s+/g, " ").trim().toLowerCase();
+  if (!HAS_LETTER_OR_DIGIT.test(v) || charLength(v) > LIMITS.interestMax) return null;
+  return v;
+}
+
+export function checkInterests(raw: unknown): Check<string[]> {
+  if (!Array.isArray(raw) || raw.length > LIMITS.interestsMax * 2) {
+    return { ok: false, error: SIGNUP_MESSAGES.interestsFew };
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    const v = typeof item === "string" ? normalizeInterest(item) : null;
+    if (v === null) return { ok: false, error: SIGNUP_MESSAGES.interestLong };
+    if (!out.includes(v)) out.push(v);
+  }
+  if (out.length < LIMITS.interestsMin) return { ok: false, error: SIGNUP_MESSAGES.interestsFew };
+  if (out.length > LIMITS.interestsMax) return { ok: false, error: SIGNUP_MESSAGES.interestsMany };
+  return { ok: true, value: out };
+}
+
+export function checkAgeRange(min: unknown, max: unknown): Check<{ min: number; max: number }> {
+  const inRange = (n: unknown): n is number =>
+    typeof n === "number" && Number.isInteger(n) && n >= LIMITS.ageMin && n <= LIMITS.ageMax;
+  if (!inRange(min) || !inRange(max) || min >= max) return { ok: false, error: SIGNUP_MESSAGES.ageRange };
+  return { ok: true, value: { min, max } };
+}
+
+export function checkIcebreaker(raw: unknown): Check<string> {
+  if (raw !== undefined && typeof raw !== "string") return { ok: false, error: SIGNUP_MESSAGES.icebreakerLong };
+  const v = cleanText(typeof raw === "string" ? raw : "").replace(/\s+/g, " ").trim();
+  if (charLength(v) > LIMITS.icebreakerMax) return { ok: false, error: SIGNUP_MESSAGES.icebreakerLong };
+  return { ok: true, value: v };
 }
 
 // Attribution keys come from src/lib/attribution.ts (utm_*, gclid, ...). Anything
@@ -123,25 +293,19 @@ export function parseAttribution(input: unknown): Record<string, string> | null 
   return out;
 }
 
-// RegExp constructor because \p{...} needs ES2018 and tsconfig targets ES2017.
-const HAS_LETTER_OR_DIGIT = new RegExp("[\\p{L}\\p{N}]", "u");
-
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
-export function validateSignup(input: unknown): SignupResult {
+export function validateSignup(input: unknown, today: Date = new Date()): SignupResult {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return { ok: false, errors: { email: "something went wrong, please try again" } };
   }
   const body = input as Record<string, unknown>;
   const errors: SignupErrors = {};
 
-  const firstName = cleanText(str(body.firstName)).replace(/\s+/g, " ");
-  // A name needs at least one letter or digit: "   ", "\u200b" or "..." don't count.
-  if (!HAS_LETTER_OR_DIGIT.test(firstName)) errors.firstName = "tell us your first name";
-  else if (charLength(firstName) > LIMITS.firstNameMax)
-    errors.firstName = `keep it under ${LIMITS.firstNameMax} characters`;
+  const name = checkFirstName(body.firstName);
+  if (!name.ok) errors.firstName = name.error;
 
   const emailCheck = checkWorkEmail(str(body.email));
   if (!emailCheck.ok) {
@@ -150,14 +314,46 @@ export function validateSignup(input: unknown): SignupResult {
   }
 
   const phone = normalizeUsPhone(str(body.phone));
-  if (!str(body.phone).trim()) errors.phone = "add your mobile number so we can text you intros";
-  else if (!phone) errors.phone = "enter a 10-digit us mobile number";
+  if (!str(body.phone).trim()) errors.phone = SIGNUP_MESSAGES.phoneMissing;
+  else if (!phone) errors.phone = SIGNUP_MESSAGES.phoneInvalid;
+
+  const birth = checkBirthDate(body.birthDate, today);
+  if (!birth.ok) errors.birthDate = birth.error;
 
   const meet = str(body.meet);
   if (!isMeet(meet)) errors.meet = "pick who you want to meet";
 
   const neighborhood = str(body.neighborhood);
   if (!isNeighborhood(neighborhood)) errors.neighborhood = "pick your neighborhood";
+
+  const travel = oneOf(travelOptions, body.travel);
+  if (!travel) errors.travel = SIGNUP_MESSAGES.pickOne;
+  const tenure = oneOf(tenureOptions, body.tenure);
+  if (!tenure) errors.tenure = SIGNUP_MESSAGES.pickOne;
+  const hangSize = oneOf(hangSizeOptions, body.hangSize);
+  if (!hangSize) errors.hangSize = SIGNUP_MESSAGES.pickOne;
+  const socialBattery = oneOf(socialBatteryOptions, body.socialBattery);
+  if (!socialBattery) errors.socialBattery = SIGNUP_MESSAGES.pickOne;
+  const frequency = oneOf(frequencyOptions, body.frequency);
+  if (!frequency) errors.frequency = SIGNUP_MESSAGES.pickOne;
+  const planner = oneOf(plannerOptions, body.planner);
+  if (!planner) errors.planner = SIGNUP_MESSAGES.pickOne;
+
+  // Optional: an empty list means "nothing new".
+  const lifeNow = body.lifeNow === undefined ? [] : someOf(lifeNowOptions, body.lifeNow);
+  if (!lifeNow) errors.lifeNow = SIGNUP_MESSAGES.pickFromList;
+
+  const availability = someOf(availabilityOptions, body.availability);
+  if (!availability || availability.length === 0) errors.availability = "pick when you're usually free";
+
+  const ages = checkAgeRange(body.ageMin, body.ageMax);
+  if (!ages.ok) errors.ageMin = ages.error;
+
+  const interests = checkInterests(body.interests);
+  if (!interests.ok) errors.interests = interests.error;
+
+  const icebreaker = checkIcebreaker(body.icebreaker);
+  if (!icebreaker.ok) errors.icebreaker = icebreaker.error;
 
   const rawTypes = Array.isArray(body.bestieTypes) ? body.bestieTypes : null;
   const types: BestieType[] = [];
@@ -166,7 +362,7 @@ export function validateSignup(input: unknown): SignupResult {
   } else {
     for (const t of rawTypes) {
       if (typeof t !== "string" || !isBestieType(t)) {
-        errors.bestieTypes = "pick from the options shown";
+        errors.bestieTypes = SIGNUP_MESSAGES.pickFromList;
         break;
       }
       if (!types.includes(t)) types.push(t);
@@ -185,25 +381,56 @@ export function validateSignup(input: unknown): SignupResult {
   if (charLength(saturday) > LIMITS.saturdayMax)
     errors.saturday = `keep it under ${LIMITS.saturdayMax} characters`;
 
-  if (body.ageConfirmed !== true) errors.ageConfirmed = "you need to be 18 or older to join";
-  if (body.smsConsent !== true) errors.smsConsent = "we need your ok to text you intros";
+  if (body.smsConsent !== true) errors.smsConsent = SIGNUP_MESSAGES.smsConsent;
 
   // Bad attribution never blocks a signup (same as /api/enroll): it is dropped. A stale
   // localStorage value would otherwise lock that browser out, since a refresh keeps it.
   const attribution = parseAttribution(body.attribution) ?? {};
 
-  if (Object.keys(errors).length > 0 || !emailCheck.ok || !phone || !isMeet(meet) || !isNeighborhood(neighborhood)) {
+  if (
+    Object.keys(errors).length > 0 ||
+    !name.ok ||
+    !emailCheck.ok ||
+    !phone ||
+    !birth.ok ||
+    !isMeet(meet) ||
+    !isNeighborhood(neighborhood) ||
+    !travel ||
+    !tenure ||
+    !lifeNow ||
+    !ages.ok ||
+    !interests.ok ||
+    !hangSize ||
+    !socialBattery ||
+    !availability ||
+    !frequency ||
+    !planner ||
+    !icebreaker.ok
+  ) {
     return { ok: false, errors };
   }
 
   const data: SignupData = {
-    firstName,
+    firstName: name.value,
     email: emailCheck.email,
     phone,
+    birthDate: birth.value,
     meet,
     neighborhood,
+    travel,
+    tenure,
+    lifeNow,
+    ageMin: ages.value.min,
+    ageMax: ages.value.max,
     bestieTypes: types,
+    interests: interests.value,
     saturday,
+    hangSize,
+    socialBattery,
+    availability,
+    frequency,
+    planner,
+    icebreaker: icebreaker.value,
     ageConfirmed: true,
     smsConsent: true,
   };

@@ -127,7 +127,7 @@ const terms: LegalDoc = {
       id: "content",
       heading: "7. your content",
       blocks: [
-        `"Your content" means the information you give us, such as your first name, neighborhood, preferences and your answer about how you spend a Saturday. You keep ownership of your content. You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing parts of it with members you are introduced to. This license ends when your content is deleted from our systems, except for copies we must keep by law or in routine backups for a limited time.`,
+        `"Your content" means the information you give us, such as your first name, neighborhood, preferences, the interests you type in, your answer about your perfect Saturday and your intro question. You keep ownership of your content. You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing parts of it with members you are introduced to. This license ends when your content is deleted from our systems, except for copies we must keep by law or in routine backups for a limited time.`,
         "You promise that your content is accurate, belongs to you, and does not break the law or anyone else's rights.",
       ],
     },
@@ -240,9 +240,12 @@ const privacy: LegalDoc = {
             "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used.",
             "Mobile phone number: used to text you introductions, your selfie-check link and account messages.",
             "First name: shown to members you are introduced to.",
-            "Neighborhood: used to suggest friends near you.",
-            "Friend preferences: who you would like to meet, the kinds of friends you are looking for, and your optional answer about how you spend a Saturday.",
-            "Confirmations: that you are 18 or older and that you agreed to receive texts, with the time you agreed.",
+            "Birthday: used to confirm you are 18 or older and to work out your age for matching. Members you are introduced to may see your age, never your birth date.",
+            "Neighborhood and how far you would travel: used to suggest friends near you.",
+            "Friend preferences: who you would like to meet and the age range you would like them to be, the kinds of friends you are looking for, your interests (including any you type in), how long you have lived in Boston, whether you prefer one-on-one or group plans, your social energy, when you are usually free, how often you would like to meet, whether you tend to make the plans, and your optional answer about your perfect Saturday.",
+            "Life updates (optional): if you choose to tell us, things like a new job, a new baby or being recently single, used only to suggest friends in a similar season of life.",
+            "Your intro question (optional): a question you would like a new friend to ask you. We include it in your introductions, so members you are introduced to see it.",
+            "Confirmations: that you agreed to receive texts, with the time you agreed.",
             "Messages you send us, for example by text or email.",
           ],
         },
@@ -295,7 +298,7 @@ const privacy: LegalDoc = {
         "We do not sell your personal information, and we do not share it for cross-context behavioral advertising. We share it only as follows:",
         {
           list: [
-            "Members you are introduced to see your first name and the profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
+            "Members you are introduced to see your first name, your age (never your birth date), your intro question if you wrote one, and the other profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
             "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you), our text-message provider and our identity-verification provider. They may only use it to provide services to us.",
             "Authorities or others when we believe in good faith it is required by law, or needed to protect someone's safety or our rights.",
             "A buyer or successor if we are involved in a merger, acquisition or sale of assets, subject to this policy.",

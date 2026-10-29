@@ -21,9 +21,9 @@ import { cleanText, truncate } from "@/lib/text";
 // response is the same, and takes the same time, whether the address is new, already
 // signed up but unverified (fresh link, max 3/hour), or already verified (nothing sent).
 
-// Larger than /api/enroll: 280-char answer, emoji chips and up to 20
-// attribution values of 200 chars each.
-const MAX_BYTES = 8 * 1024;
+// Larger than /api/enroll: 280-char answer, 140-char question, up to 20 interests,
+// emoji chips and up to 20 attribution values of 200 chars each.
+const MAX_BYTES = 12 * 1024;
 
 type Reason =
   | "invalid_json"

@@ -3,7 +3,7 @@
 // same whether the address is new, signed up but unverified, verified, or over its cap.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bestieTypes, neighborhoods } from "@/content/landing";
-import { captureLogs, jsonRequest } from "./helpers";
+import { captureLogs, chatAnswers, jsonRequest } from "./helpers";
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
@@ -52,7 +52,7 @@ const profile = () => ({
   neighborhood: neighborhoods[0],
   bestieTypes: [bestieTypes.items[0]],
   saturday: "",
-  ageConfirmed: true,
+  ...chatAnswers(),
   smsConsent: true,
 });
 

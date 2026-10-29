@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bestieTypes, neighborhoods } from "@/content/landing";
-import { captureLogs, freshIp, jsonRequest, rawRequest } from "./helpers";
+import { captureLogs, chatAnswers, freshIp, jsonRequest, rawRequest } from "./helpers";
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
@@ -30,10 +30,30 @@ const valid = () => ({
   neighborhood: neighborhoods[0],
   bestieTypes: [bestieTypes.items[0], bestieTypes.items[1]],
   saturday: "long run, then brunch",
-  ageConfirmed: true,
+  ...chatAnswers(),
   smsConsent: true,
   attribution: { utm_source: "web" },
 });
+
+const REQUIRED = [
+  "ageMin",
+  "availability",
+  "bestieTypes",
+  "birthDate",
+  "email",
+  "firstName",
+  "frequency",
+  "hangSize",
+  "interests",
+  "meet",
+  "neighborhood",
+  "phone",
+  "planner",
+  "smsConsent",
+  "socialBattery",
+  "tenure",
+  "travel",
+];
 
 let logs: ReturnType<typeof captureLogs>;
 beforeEach(() => {
@@ -72,6 +92,12 @@ describe("POST /api/signup", () => {
       email: EMAIL,
       domain: "acme-corp.io",
       phone: "+16175550142",
+      birthDate: "1996-04-12",
+      ageMin: 24,
+      ageMax: 34,
+      interests: ["red sox", "live music", "dogs"],
+      availability: ["weekday_evenings", "weekend_mornings"],
+      ageConfirmed: true,
       userAgent: "vitest",
       attribution: { utm_source: "web" },
     });
@@ -90,7 +116,15 @@ describe("POST /api/signup", () => {
     ["bestieTypes", { bestieTypes: ["unknown"] }],
     ["bestieTypes", { bestieTypes: bestieTypes.items.slice(0, 6) }],
     ["saturday", { saturday: "a".repeat(281) }],
-    ["ageConfirmed", { ageConfirmed: false }],
+    ["birthDate", { birthDate: "2015-06-01" }],
+    ["birthDate", { birthDate: "04/12/1996" }],
+    ["travel", { travel: "boat" }],
+    ["lifeNow", { lifeNow: ["astronaut"] }],
+    ["ageMin", { ageMin: 40, ageMax: 30 }],
+    ["interests", { interests: ["dogs"] }],
+    ["availability", { availability: [] }],
+    ["planner", { planner: "" }],
+    ["icebreaker", { icebreaker: "a".repeat(141) }],
     ["smsConsent", { smsConsent: "yes" }],
   ])("400 with errors.%s", async (field, patch) => {
     const { res, body, text } = await call(jsonRequest(URL, { ...valid(), ...patch }));
@@ -106,9 +140,7 @@ describe("POST /api/signup", () => {
   it("400 with every required field for an empty object", async () => {
     const { res, body } = await call(jsonRequest(URL, {}));
     expect(res.status).toBe(400);
-    expect(Object.keys(body.errors as object).sort()).toEqual(
-      ["ageConfirmed", "bestieTypes", "email", "firstName", "meet", "neighborhood", "phone", "smsConsent"].sort(),
-    );
+    expect(Object.keys(body.errors as object).sort()).toEqual(REQUIRED);
   });
 
   it.each(['{"email":', "", "null", "[]", '"x"'])("400 invalid_json for %j", async (raw) => {
@@ -125,23 +157,29 @@ describe("POST /api/signup", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("413 over 8KB", async () => {
-    const { res, body } = await call(jsonRequest(URL, { ...valid(), pad: "a".repeat(9000) }));
+  it("413 over 12KB", async () => {
+    const { res, body } = await call(jsonRequest(URL, { ...valid(), pad: "a".repeat(13000) }));
     expect(res.status).toBe(413);
     expect(body).toEqual({ ok: false, reason: "too_large" });
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(saveSignup).not.toHaveBeenCalled();
   });
 
-  it("a max-size legit payload fits under 8KB", async () => {
+  it("a max-size legit payload fits under 12KB", async () => {
     const attribution = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`key_${i}`, "a".repeat(200)]));
     const payload = {
       ...valid(),
       firstName: "a".repeat(40),
       bestieTypes: bestieTypes.items.slice(0, 5),
-      saturday: "😀".repeat(140),
+      saturday: "😀".repeat(280),
+      icebreaker: "😀".repeat(140),
+      // 20 distinct interests of 32 code points each (a letter plus 31 emoji).
+      interests: Array.from({ length: 20 }, (_, i) => `${String.fromCharCode(97 + i)}${"😀".repeat(31)}`),
+      lifeNow: ["new_job", "new_grad", "remote", "new_parent", "recently_single", "career_change"],
+      availability: ["weekday_mornings", "weekday_evenings", "weekend_mornings", "weekend_afternoons", "weekend_nights", "varies"],
       attribution,
     };
+    expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThan(12 * 1024);
     const { res } = await call(jsonRequest(URL, payload));
     expect(res.status).toBe(200);
   });

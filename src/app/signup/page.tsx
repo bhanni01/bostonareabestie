@@ -1,10 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Hanken_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
 import { signupPage } from "@/content/landing";
+import { chatCopy } from "@/content/signup";
 import { checkWorkEmail } from "@/lib/email";
-import { SignupForm } from "./signup-form";
+import { ChatSignup } from "./chat-signup";
+
+// The chat's fallback for Söhne (see --font-chat in globals.css). Only this route loads it.
+const hanken = Hanken_Grotesk({
+  variable: "--font-hanken",
+  subsets: ["latin"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: `${signupPage.title} · ${site.name}`,
@@ -12,62 +21,63 @@ export const metadata: Metadata = {
   alternates: { canonical: "/signup" },
 };
 
+export const viewport: Viewport = {
+  themeColor: site.themeColor,
+  width: "device-width",
+  initialScale: 1,
+  // Android Chrome shrinks the page for the keyboard, so the reply bar stays visible.
+  // iOS ignores this; chat-signup.tsx follows the visual viewport there instead.
+  interactiveWidget: "resizes-content",
+};
+
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export default function SignupPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <>
-      <header className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:h-20 sm:px-6">
-        <Link
-          href="/"
-          aria-label={`${site.name} home`}
-          className="rounded-md font-display text-2xl font-semibold tracking-tight text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bestie-ink sm:text-3xl"
-          style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
-        >
-          {site.brand}
-        </Link>
-      </header>
+    <main
+      id="main"
+      className={`${hanken.variable} sm:flex sm:min-h-dvh sm:items-center sm:justify-center sm:p-6`}
+    >
+      <h1 className="sr-only">{signupPage.heading}</h1>
+      <Link
+        href="/"
+        className="absolute top-8 left-10 hidden rounded-md font-display text-2xl font-semibold tracking-tight text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bestie-ink lg:block"
+        style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
+      >
+        {site.name}
+      </Link>
+      <p className="absolute top-9 right-10 hidden text-sm font-semibold text-bestie-ink-soft lg:block">
+        {chatCopy.desktopTagline}
+      </p>
 
-      <main id="main" className="mx-auto max-w-xl px-4 pb-20 pt-2 sm:px-6 sm:pt-6">
-        <p className="text-center font-hand text-2xl leading-none text-bestie-accent-strong sm:text-3xl">
-          {signupPage.kicker}
-        </p>
-        <h1
-          className="mt-3 text-center font-display text-[clamp(2.25rem,8vw,3.75rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-balance text-bestie-ink lowercase"
-          style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
-        >
-          {signupPage.heading}
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-center text-base leading-relaxed text-pretty text-bestie-ink-soft">
-          {signupPage.intro}
-        </p>
-
-        <div className="mt-8">
-          {/* searchParams is request-time data, so it streams behind a fallback. */}
-          <Suspense fallback={<FormSkeleton />}>
-            <SignupFormWithEmail searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </main>
-    </>
+      {/* searchParams is request-time data, so it streams behind a fallback. */}
+      <Suspense fallback={<ChatSkeleton />}>
+        <ChatWithEmail searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
-async function SignupFormWithEmail({ searchParams }: { searchParams: SearchParams }) {
+async function ChatWithEmail({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).email;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const check = checkWorkEmail(value ?? "");
-  return <SignupForm initialEmail={check.ok ? check.email : ""} />;
+  return <ChatSignup initialEmail={check.ok ? check.email : ""} />;
 }
 
-function FormSkeleton() {
+function ChatSkeleton() {
   return (
-    <div aria-hidden="true" className="glass-card rounded-[32px] p-5 sm:p-7">
-      <div className="flex flex-col gap-5">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-[46px] animate-pulse rounded-[16px] bg-black/5 motion-reduce:animate-none" />
+    <div
+      aria-hidden="true"
+      className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(46_26_79/0.55)] sm:ring-1 sm:ring-white/70"
+    >
+      <div className="h-[92px] border-b border-bestie-ink/10 bg-bestie-paper/80" />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        {[0, 1].map((i) => (
+          <div key={i} className="h-11 w-3/4 animate-pulse rounded-[20px] bg-bestie-paper/80 motion-reduce:animate-none" />
         ))}
       </div>
+      <div className="h-[76px] border-t border-bestie-ink/10 bg-bestie-paper/85" />
     </div>
   );
 }

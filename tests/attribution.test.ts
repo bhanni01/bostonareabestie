@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ATTRIBUTION_VALUE_MAX, captureAttribution, getAttribution } from "@/lib/attribution";
 import { LIMITS, validateSignup } from "@/lib/signup-schema";
+import { chatAnswers } from "./helpers";
 
 const KEY = "bestie_attribution";
 let store: Map<string, string>;
@@ -68,7 +69,7 @@ describe("captureAttribution", () => {
       meet: "everyone",
       neighborhood: "back bay",
       bestieTypes: ["coffee & brunch ☕"],
-      ageConfirmed: true,
+      ...chatAnswers(),
       smsConsent: true,
       attribution: getAttribution(),
     });

@@ -1,5 +1,26 @@
 import { vi } from "vitest";
 
+/**
+ * The chat answers every valid signup needs on top of name, email, phone, meet,
+ * neighborhood, bestie types and consent (docs/migrations/003_chat_signup.sql).
+ * A function so each test gets fresh arrays.
+ */
+export const chatAnswers = () => ({
+  birthDate: "1996-04-12",
+  travel: "transit",
+  tenure: "2_to_5",
+  lifeNow: ["new_job"],
+  ageMin: 24,
+  ageMax: 34,
+  interests: ["red sox", "live music", "dogs"],
+  hangSize: "small_group",
+  socialBattery: "middle",
+  availability: ["weekday_evenings", "weekend_mornings"],
+  frequency: "biweekly",
+  planner: "both",
+  icebreaker: "",
+});
+
 let ipCounter = 0;
 
 /** A fresh x-forwarded-for value, so the module-level rate limiters never bleed across tests. */

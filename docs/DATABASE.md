@@ -65,6 +65,10 @@ alter table public.signups enable row level security;
 `neighborhood` and `bestie_types` are validated in the app against
 `src/content/landing.ts`, not in SQL, so copy edits don't need a migration.
 
+This is the original table. A new project runs it, then the two migrations in order:
+[`002_email_verification.sql`](migrations/002_email_verification.sql) and
+[`003_chat_signup.sql`](migrations/003_chat_signup.sql) (see "Migration: chat signup answers").
+
 ### App validation vs. the CHECKs
 
 The API must never accept a row that a CHECK rejects (that would surface as a 500).
@@ -76,8 +80,15 @@ The API must never accept a row that a CHECK rejects (that would surface as a 50
 | `phone` | `^\+1[2-9][0-9]{2}[2-9][0-9]{6}$` | `normalizeUsPhone` builds exactly that E.164 shape |
 | `meet` | one of 4 values | same 4 values (`MEET_OPTIONS`) |
 | `bestie_types` | cardinality 1..5 | deduped, 1..5, each from `bestieTypes.items` |
-| `saturday` | `char_length <= 280` | cleaned, newlines kept, <= 280 **code points** |
-| `age_confirmed`, `sms_consent` | must be true | must be `true` |
+| `saturday` | `char_length <= 280` | cleaned, newlines kept, <= 280 **code points** (the chat sends one of `saturdayOptions` or `''`) |
+| `age_confirmed` | must be true | set by the server from `birth_date` (18+), never taken from the client |
+| `sms_consent` | must be true | must be `true` |
+| `birth_date` | `>= 1900-01-01` | `YYYY-MM-DD`, a real calendar date, age 18..120 on the day (UTC) |
+| `travel`, `tenure`, `hang_size`, `social_battery`, `frequency`, `planner` | one of the stored keys | the same keys (`src/content/signup.ts`) |
+| `life_now`, `availability` | `<@` the stored keys | deduped subset of the same keys; `availability` needs at least 1, `life_now` may be empty |
+| `age_min`, `age_max` | each 18..60, `age_min < age_max` | integers 18..60, min < max (60 means "60+") |
+| `interests` | `cardinality <= 20` | 3..20 after dedupe; each cleaned, lowercased, needs a letter or digit, <= 32 **code points** |
+| `icebreaker` | `char_length <= 140` | cleaned, single line, <= 140 **code points**, may be empty |
 | all `text` / `jsonb` | no NUL, valid UTF-8 | `cleanText` strips control chars and repairs lone surrogates in every stored string, including attribution, referrer and user agent |
 
 `char_length` counts Unicode code points. JS `.length` counts UTF-16 units ("😀" is 2),
@@ -94,7 +105,7 @@ X-Bestie-Timestamp: 1761350400
 X-Bestie-Signature: sha256=<hex>   # only when SIGNUP_WEBHOOK_SECRET is set
 
 {"type":"lead","data":{"email":"…","domain":"…","referrer":null,"attribution":{},"userAgent":"…","createdAt":"…"}}
-{"type":"signup","data":{"firstName":"…","email":"…","phone":"+16175550123","meet":"everyone","neighborhood":"cambridge","bestieTypes":["coffee & brunch ☕"],"saturday":"…","ageConfirmed":true,"smsConsent":true,"attribution":{},"domain":"…","userAgent":"…","createdAt":"…"}}
+{"type":"signup","data":{"firstName":"…","email":"…","phone":"+16175550123","birthDate":"1996-04-12","meet":"everyone","neighborhood":"cambridge","travel":"transit","tenure":"2_to_5","lifeNow":["new_job"],"ageMin":24,"ageMax":34,"bestieTypes":["coffee & brunch ☕"],"interests":["red sox","pickleball","dogs"],"saturday":"…","hangSize":"small_group","socialBattery":"middle","availability":["weekday_evenings"],"frequency":"biweekly","planner":"both","icebreaker":"","ageConfirmed":true,"smsConsent":true,"attribution":{},"domain":"…","userAgent":"…","createdAt":"…"}}
 ```
 
 Verify with `HMAC_SHA256(secret, "<X-Bestie-Timestamp>.<raw body>")`, compare in
@@ -527,3 +538,60 @@ notify pgrst, 'reload schema';
    can POST their address to `/api/verify/resend`), or accept that the privacy policy now says
    unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
    (Production) and redeploy.
+
+## Migration: chat signup answers
+
+`/signup` is a text-thread chat (`src/app/signup/chat-signup.tsx`) that asks more than the old
+form did. The answers go to the same `signups` row, so the table needs 13 more columns. The SQL is
+[`docs/migrations/003_chat_signup.sql`](migrations/003_chat_signup.sql). Every line is under 90
+characters, and it is safe to run twice.
+
+| Column | Type | Holds |
+| --- | --- | --- |
+| `birth_date` | `date` | Birthday. The server derives `age_confirmed` from it. Members only ever see the age. |
+| `travel` | `text` | `neighborhood` \| `transit` \| `anywhere` |
+| `tenure` | `text` | Time in Boston: `new` \| `under_2` \| `2_to_5` \| `over_5` \| `local` |
+| `life_now` | `text[]`, default `{}` | Optional: `new_job`, `new_grad`, `remote`, `new_parent`, `recently_single`, `career_change` |
+| `age_min`, `age_max` | `smallint` | Age range they want to meet, 18..60 (60 = "60+") |
+| `interests` | `text[]`, default `{}` | 3..20 lowercase interests, starter list or typed in |
+| `hang_size` | `text` | `one_on_one` \| `small_group` \| `either` |
+| `social_battery` | `text` | `low` \| `middle` \| `high` |
+| `availability` | `text[]`, default `{}` | `weekday_mornings`, `weekday_evenings`, `weekend_mornings`, `weekend_afternoons`, `weekend_nights`, `varies` |
+| `frequency` | `text` | `weekly` \| `biweekly` \| `monthly` \| `flexible` |
+| `planner` | `text` | `planner` \| `plus_one` \| `both` |
+| `icebreaker` | `text`, default `''` | Optional question for their intros, <= 140 characters. Shown to matches. |
+
+The stored values are keys, not the words people see. The labels live in
+`src/content/signup.ts` (`travelOptions`, `tenureOptions`, ...) and can change freely; a new or
+renamed **key** needs the CHECK in the SQL changed too. `saturday` keeps its old free-text column:
+the chat stores the chosen sentence, or `''` when skipped.
+
+Rows from before this migration have `null` (or `{}` / `''`) in the new columns, and every
+CHECK allows that. Only new signups are required to have them.
+
+Matching isn't built yet. When it is, filter `where email_verified_at is not null` (migration
+002) and treat `null` chat columns as "unknown", not as a preference.
+
+### Owner checklist: chat signup
+
+1. **Supabase first.** SQL Editor > New query > paste `docs/migrations/003_chat_signup.sql` > Run.
+   It should end with "Success. No rows returned". Check it took (13 rows):
+   ```sql
+   select column_name from information_schema.columns
+   where table_schema = 'public' and table_name = 'signups'
+     and column_name in ('birth_date','travel','tenure','life_now','age_min','age_max',
+       'interests','hang_size','social_battery','availability','frequency','planner',
+       'icebreaker');
+   ```
+   Deploying the code before this makes every signup fail: PostgREST answers `PGRST204`
+   ("could not find the column"), the log shows `signup_save_failed` with that code, and people
+   see "something broke on our end".
+2. **Deploy** (push to `main`).
+3. **Check after deploy:** sign up through the whole chat with your own work email, then
+   ```sql
+   select birth_date, travel, interests, availability, age_min, age_max, icebreaker
+   from public.signups where email = lower(trim('you@yourwork.com'));
+   ```
+   One row with your answers. Vercel > Logs shows `signup_saved`.
+4. **Webhook receivers** (only if you use `SIGNUP_WEBHOOK_URL`): signup events now carry the new
+   camelCase fields shown under "Webhook payload". Ignore unknown fields or add columns for them.
