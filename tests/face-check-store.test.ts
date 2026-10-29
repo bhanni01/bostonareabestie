@@ -5,8 +5,12 @@ import {
   facePhotoPath,
   faceSelfiePath,
   getFaceCheckStore,
+  startFaceCheck,
 } from "@/lib/server/face-check";
 import { getSupabaseStore, StoreWriteError } from "@/lib/server/store";
+import { hashToken } from "@/lib/server/verification";
+import { isTokenShape } from "@/lib/verify";
+import { captureLogs } from "./helpers";
 
 const VERIFY_HASH = "a".repeat(64);
 const FACE_HASH = "b".repeat(64);
@@ -132,6 +136,27 @@ describe("getFaceCheckStore", () => {
     vi.stubEnv("SIGNUP_WEBHOOK_URL", "");
     vi.stubEnv("NODE_ENV", "production");
     expect(getFaceCheckStore()).toBeNull();
+  });
+});
+
+describe("startFaceCheck", () => {
+  it("returns a fresh token in development and stores only its hash", async () => {
+    const logs = captureLogs();
+    const token = await startFaceCheck("1".repeat(64));
+    logs.restore();
+    if (!isTokenShape(token)) throw new Error("expected a token");
+    const check = await getFaceCheckStore()?.getFaceCheck(hashToken(token));
+    expect(check?.status).toBe("open");
+    expect(logs.text()).toContain("face_check_started");
+    expect(logs.text()).not.toContain(token);
+  });
+
+  it("returns null without a store", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const logs = captureLogs();
+    await expect(startFaceCheck("2".repeat(64))).resolves.toBeNull();
+    logs.restore();
+    expect(logs.text()).toContain("face_check_store_unsupported");
   });
 });
 

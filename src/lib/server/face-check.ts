@@ -4,10 +4,13 @@ import { CHALLENGE_TTL_SECONDS, FACE_CHECK_TTL_HOURS, type ChallengeStep } from 
 import {
   getStore,
   getSupabaseStore,
+  logServer,
+  storeErrorFields,
   type CreateFaceCheckStatus,
   type FaceCheck,
   type FaceResult,
 } from "@/lib/server/store";
+import { generateToken } from "@/lib/server/verification";
 
 // Photo + live selfie check, the step after email verification.
 //
@@ -158,4 +161,31 @@ export function getFaceCheckStore(): FaceCheckStore | null {
   }
   devStore ??= createMemoryFaceCheckStore();
   return devStore;
+}
+
+/**
+ * Starts a face check for the email behind a link that was just used, and returns the new token
+ * for the browser. null when there is no store, the database says no, or the call fails: the email
+ * is verified either way, so /api/verify still answers "verified". Never throws, never logs tokens.
+ */
+export async function startFaceCheck(verifyTokenHash: string): Promise<string | null> {
+  const store = getFaceCheckStore();
+  if (!store) {
+    logServer("warn", "face_check_store_unsupported");
+    return null;
+  }
+  const { token, tokenHash } = generateToken();
+  let status: CreateFaceCheckStatus;
+  try {
+    status = await store.createFaceCheck(verifyTokenHash, tokenHash);
+  } catch (err) {
+    logServer("error", "face_check_create_failed", storeErrorFields(err));
+    return null;
+  }
+  if (status !== "created") {
+    logServer("warn", `face_check_skipped_${status}`);
+    return null;
+  }
+  logServer("info", "face_check_started");
+  return token;
 }

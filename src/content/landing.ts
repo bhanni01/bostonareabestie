@@ -1,5 +1,6 @@
 // All landing-page copy. Components render this; they should not hardcode strings.
 
+import { MAX_PHOTOS } from "@/lib/face-check";
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
 export const hero = {
@@ -260,6 +261,12 @@ export const verifyPage = {
       body: "every wednesday we text you an intro to a verified friend who'd pick you too.",
     },
   ],
+  // Shown instead of nextSteps when POST /api/verify started a face check.
+  faceCheck: {
+    heading: "one more step: show us it's you",
+    body: `add 1 to ${MAX_PHOTOS} photos of yourself, then a quick live selfie so we know they're really you. about a minute.`,
+    button: "add my photos",
+  },
   resendHeading: "send me a new link",
   errors: {
     rateLimited: "whoa, that's a lot of taps. give it a minute, then try again.",

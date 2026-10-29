@@ -31,3 +31,32 @@ export function isFaceCheckStatus(value: unknown): value is FaceCheckStatus {
 /** Why a check is waiting for a human. public.face_checks.review_reason. */
 export const REVIEW_REASONS = ["grey_zone", "retakes_used", "no_camera"] as const;
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
+
+// POST /api/verify hands the face-check token to the browser, which keeps it in sessionStorage for
+// /photos and /selfie. Tab-scoped and cleared when the tab closes, and never put in a URL, so it
+// stays out of history, Referer headers and server logs.
+const TOKEN_KEY = "bestie_face_token";
+
+export function rememberFaceToken(token: string): void {
+  try {
+    window.sessionStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Storage blocked (private mode, policy): /photos explains how to start again.
+  }
+}
+
+export function readFaceToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetFaceToken(): void {
+  try {
+    window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Nothing to clean up.
+  }
+}
