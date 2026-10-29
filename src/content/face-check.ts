@@ -65,3 +65,65 @@ export const photosPage = {
     network: "we couldn't reach the server. check your connection and try again.",
   },
 } as const;
+
+export const selfiePage = {
+  title: "live selfie",
+  kicker: "last step",
+  heading: "quick live selfie",
+  intro: "we'll ask you to look straight, then turn your head each way. it takes about 20 seconds.",
+  tips: ["find good light", "take off sunglasses and hats", "keep your whole face in the frame"],
+  start: "turn on my camera",
+  starting: "waking up your camera…",
+  noCameraOffer: "can't use a camera? send my photos for review",
+  noCameraSending: "sending…",
+  steps: {
+    straight: "look straight at the camera",
+    left: "turn your head to your left",
+    right: "now turn it to your right",
+  },
+  stepCount: (n: number, total: number) => `step ${n} of ${total}`,
+  snap: "snap",
+  videoLabel: "your camera preview",
+  checking: "checking your selfie…",
+  retakesLeft: (n: number) => (n === 1 ? "1 retake left" : `${n} retakes left`),
+  denied: {
+    heading: "we need your camera",
+    body: "your browser blocked the camera. allow it for this site in your browser settings, then try again.",
+    retry: "try again",
+  },
+  noCamera: {
+    heading: "no camera found",
+    body: "we couldn't find a camera on this device. you can switch to your phone, or send your photos to a real person for review.",
+  },
+  busy: {
+    heading: "your camera is busy",
+    body: "another app might be using it. close it, then try again.",
+  },
+  again: {
+    expired: "that took a little long, so here's a fresh round.",
+    bad_frames: "those shots didn't come through. let's go again.",
+    no_face: "we lost your face in one of the shots. stay in the frame and try again.",
+    many_faces: "someone else got in the shot. try again on your own.",
+    face_too_small: "you're a bit far away. move closer and try again.",
+    pose: "we couldn't see the head turn. turn a little further before you snap.",
+    different_person: "the shots didn't all look like the same person. try again in one go.",
+    low_score: "your selfie didn't quite match your photos. try better light, and no sunglasses or hat.",
+  },
+  passed: {
+    heading: "you're verified",
+    body: "your selfie matches your photos. watch for your first intro on a wednesday.",
+  },
+  review: {
+    heading: "a human is on it",
+    body: "a real person will look at your photos and selfie. we'll text you within 2 days.",
+  },
+  noPhotos: "add your photos first.",
+  addPhotos: "add photos",
+  homeLabel: "back home",
+  errors: {
+    rateLimited: "whoa, that's a lot at once. give it a minute, then try again.",
+    unavailable: "we're having trouble right now. try again in a minute.",
+    server: "something broke on our end. give it another try.",
+    network: "we couldn't reach the server. check your connection and try again.",
+  },
+} as const;

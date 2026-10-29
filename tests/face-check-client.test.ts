@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { postFaceCheck } from "@/components/face-check/api";
-import { photosPage } from "@/content/face-check";
+import { faceSession, photosPage, selfiePage } from "@/content/face-check";
+import { CHALLENGE_STEPS, FACE_CHECK_STATUSES } from "@/lib/face-check";
+import { RETAKE_REASONS } from "@/lib/server/face/decide";
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -50,10 +52,19 @@ describe("postFaceCheck", () => {
   });
 });
 
-describe("photos copy", () => {
+describe("face check copy", () => {
   it("has a message for every photo reason the server sends", () => {
     for (const reason of ["no_face", "many_faces", "face_too_small", "not_an_image"]) {
       expect(photosPage.photoErrors).toHaveProperty(reason);
     }
+  });
+
+  it("has a retake message for every retake reason, and an instruction for every step", () => {
+    for (const reason of RETAKE_REASONS) expect(selfiePage.again).toHaveProperty(reason);
+    for (const step of CHALLENGE_STEPS) expect(selfiePage.steps).toHaveProperty(step);
+  });
+
+  it("has a notice for every closed status", () => {
+    for (const status of FACE_CHECK_STATUSES.filter((s) => s !== "open")) expect(faceSession.closed).toHaveProperty(status);
   });
 });

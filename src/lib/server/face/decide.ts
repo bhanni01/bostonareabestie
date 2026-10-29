@@ -6,17 +6,13 @@ import { bandFor } from "@/lib/server/face/bands";
 // What one selfie attempt means for the check. Nothing is auto-rejected: a bad attempt gets one
 // retake, and after that a human looks at it.
 
-/** Why a selfie attempt can't be scored or scored too low, as told to the member. */
-export type RetakeReason =
-  | "no_face"
-  | "many_faces"
-  | "face_too_small"
-  /** A frame didn't show the pose its step asked for. */
-  | "pose"
-  /** The frames don't all show the same person. */
-  | "different_person"
-  /** The selfie doesn't look enough like the photos. */
-  | "low_score";
+/**
+ * Why a selfie attempt can't be scored or scored too low, as told to the member (src/content/face-check.ts,
+ * selfiePage.again). "pose": a frame didn't show the pose its step asked for. "different_person": the
+ * frames don't all show the same person. "low_score": the selfie doesn't look enough like the photos.
+ */
+export const RETAKE_REASONS = ["no_face", "many_faces", "face_too_small", "pose", "different_person", "low_score"] as const;
+export type RetakeReason = (typeof RETAKE_REASONS)[number];
 
 export type FrameIssue = Exclude<RetakeReason, "low_score">;
 
