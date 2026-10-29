@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { ChallengeStep } from "@/lib/face-check";
+
 // Every number the face check decides with, in one place.
 //
 // The score bands come from a spike on 300 labeled pairs of celebrity photos (SFace int8): same person
@@ -35,8 +37,6 @@ export function bandFor(score: number): Band {
   if (score >= RETAKE_BELOW) return "needs_review";
   return "retake";
 }
-
-export type ChallengeStep = "straight" | "left" | "right";
 
 /** Whether a frame's yawRatio() shows the pose that step asked for. */
 export function poseMatches(step: ChallengeStep, ratio: number): boolean {

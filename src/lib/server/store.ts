@@ -3,6 +3,13 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import {
+  isChallengeStep,
+  isFaceCheckStatus,
+  type ChallengeStep,
+  type FaceCheckStatus,
+  type ReviewReason,
+} from "@/lib/face-check";
 import type { SignupData } from "@/lib/signup-schema";
 import { isVerifyStatus, type VerifyStatus } from "@/lib/verify";
 
@@ -249,6 +256,58 @@ function isCreateVerificationStatus(v: unknown): v is CreateVerificationStatus {
   return typeof v === "string" && (CREATE_VERIFICATION_STATUSES as readonly string[]).includes(v);
 }
 
+// ---- Face check types (docs/migrations/004_face_check.sql) ------------------
+
+/** One face check as the server sees it. Never carries the email. */
+export type FaceCheck = {
+  id: number;
+  status: FaceCheckStatus;
+  expired: boolean;
+  consented: boolean;
+  /** Stored photo slots, 1 to 3. */
+  photoSlots: number[];
+  selfieAttempts: number;
+};
+
+/** What public.create_face_check reports. Only "created" hands a token to the browser. */
+export const CREATE_FACE_CHECK_STATUSES = ["created", "not_verified", "exists"] as const;
+export type CreateFaceCheckStatus = (typeof CREATE_FACE_CHECK_STATUSES)[number];
+
+function isCreateFaceCheckStatus(v: unknown): v is CreateFaceCheckStatus {
+  return typeof v === "string" && (CREATE_FACE_CHECK_STATUSES as readonly string[]).includes(v);
+}
+
+/** A selfie attempt's outcome. Written only if the check still has `expectedAttempts`. */
+export type FaceResult = {
+  expectedAttempts: number;
+  attempts: number;
+  status: "open" | "passed" | "needs_review";
+  score: number | null;
+  reviewReason: ReviewReason | null;
+};
+
+/** Private Storage bucket for photos and selfie frames, created by migration 004. */
+export const FACE_BUCKET = "face-checks";
+
+function isSlotList(v: unknown): v is number[] {
+  return Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 1 && n <= 3);
+}
+
+function parseFaceCheck(v: unknown): FaceCheck | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const { id, status, expired, consented, photo_slots: slots, selfie_attempts: attempts } = o;
+  if (typeof id !== "number" || !Number.isSafeInteger(id)) return null;
+  if (!isFaceCheckStatus(status) || typeof expired !== "boolean" || typeof consented !== "boolean") return null;
+  if (!isSlotList(slots) || typeof attempts !== "number" || !Number.isInteger(attempts)) return null;
+  return { id, status, expired, consented, photoSlots: slots, selfieAttempts: attempts };
+}
+
+/** A bucket path like "42/photo-1.jpg" with each segment URL-encoded for the Storage API. */
+function objectPath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
 function supabaseStore(baseUrl: string, serviceKey: string) {
   const root = supabaseRoot(baseUrl);
   const auth = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
@@ -355,6 +414,132 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
       const body = await rpc("consume_email_verification", { p_token_hash: tokenHash }, false);
       if (isVerifyStatus(body)) return body;
       throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    // ---- Face check (docs/migrations/004_face_check.sql) ----
+
+    /**
+     * Calls public.create_face_check: starts a check for the email behind a link that was
+     * just used. The email never leaves the database. Not retried (it inserts).
+     */
+    async createFaceCheck(verifyTokenHash: string, faceTokenHash: string): Promise<CreateFaceCheckStatus> {
+      const body = await rpc(
+        "create_face_check",
+        { p_verify_token_hash: verifyTokenHash, p_face_token_hash: faceTokenHash },
+        false,
+      );
+      if (isCreateFaceCheckStatus(body)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /** Calls public.get_face_check. null for an unknown token. A read, so retried. */
+    async getFaceCheck(tokenHash: string): Promise<FaceCheck | null> {
+      const body = await rpc("get_face_check", { p_token_hash: tokenHash }, true);
+      if (body === null) return null;
+      const check = parseFaceCheck(body);
+      if (check) return check;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /** Calls public.consent_face_check, which keeps the first consent time. Idempotent. */
+    async recordFaceConsent(id: number): Promise<void> {
+      await rpc("consent_face_check", { p_id: id }, true);
+    },
+
+    /** Calls public.set_face_check_photo. Slot 1 starts over. null when the check is closed. */
+    async setFacePhoto(id: number, slot: number): Promise<number[] | null> {
+      const body = await rpc("set_face_check_photo", { p_id: id, p_slot: slot }, true);
+      if (body === null) return null;
+      if (isSlotList(body)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /** Calls public.start_face_challenge. false when the check is not open. */
+    async startFaceChallenge(id: number, challengeHash: string, steps: readonly ChallengeStep[]): Promise<boolean> {
+      const body = await rpc(
+        "start_face_challenge",
+        { p_id: id, p_challenge_hash: challengeHash, p_steps: steps },
+        false,
+      );
+      return body === true;
+    },
+
+    /** Calls public.consume_face_challenge: the steps once, then null. Never retried. */
+    async consumeFaceChallenge(id: number, challengeHash: string): Promise<ChallengeStep[] | null> {
+      const body = await rpc("consume_face_challenge", { p_id: id, p_challenge_hash: challengeHash }, false);
+      if (body === null) return null;
+      if (Array.isArray(body) && body.every(isChallengeStep)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /** Calls public.save_face_result. false when another attempt wrote first. Never retried. */
+    async saveFaceResult(id: number, result: FaceResult): Promise<boolean> {
+      const body = await rpc(
+        "save_face_result",
+        {
+          p_id: id,
+          p_expected_attempts: result.expectedAttempts,
+          p_attempts: result.attempts,
+          p_status: result.status,
+          p_score: result.score,
+          p_review_reason: result.reviewReason,
+        },
+        false,
+      );
+      return body === true;
+    },
+
+    /** Uploads a JPEG to the private bucket, replacing any file at that path. Idempotent. */
+    async putFaceFile(path: string, bytes: Uint8Array): Promise<void> {
+      const res = await send(
+        "supabase",
+        `${root}/storage/v1/object/${FACE_BUCKET}/${objectPath(path)}`,
+        {
+          method: "POST",
+          headers: { ...auth, "Content-Type": "image/jpeg", "x-upsert": "true" },
+          body: new Uint8Array(bytes),
+        },
+        true,
+      );
+      if (!res.ok) {
+        const { code, message } = await providerError(res);
+        throw new StoreWriteError("supabase", res.status, code, message);
+      }
+    },
+
+    /** Downloads a file from the private bucket. null when it is not there. */
+    async getFaceFile(path: string): Promise<Uint8Array | null> {
+      const res = await send(
+        "supabase",
+        `${root}/storage/v1/object/${FACE_BUCKET}/${objectPath(path)}`,
+        { method: "GET", headers: auth },
+        true,
+      );
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+      // Storage answers a missing object with 404, or with 400 and {"statusCode":"404"}.
+      const body: unknown = await res.json().catch(() => null);
+      const inner = body && typeof body === "object" ? (body as Record<string, unknown>).statusCode : undefined;
+      if (res.status === 404 || String(inner) === "404") return null;
+      throw new StoreWriteError("supabase", res.status);
+    },
+
+    /** Deletes files from the private bucket. Missing files are not an error. */
+    async deleteFaceFiles(paths: readonly string[]): Promise<void> {
+      if (paths.length === 0) return;
+      const res = await send(
+        "supabase",
+        `${root}/storage/v1/object/${FACE_BUCKET}`,
+        {
+          method: "DELETE",
+          headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ prefixes: paths }),
+        },
+        true,
+      );
+      if (!res.ok) {
+        const { code, message } = await providerError(res);
+        throw new StoreWriteError("supabase", res.status, code, message);
+      }
     },
   };
 }
