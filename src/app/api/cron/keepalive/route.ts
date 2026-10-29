@@ -8,10 +8,21 @@ import { getSupabaseStore, logServer, storeErrorFields, type RetentionResult } f
 //   2. Enforces the 12-month retention promise for waitlist emails that never became
 //      signups, through public.purge_stale_leads (docs/DATABASE.md). Dry run (count
 //      only) unless LEADS_RETENTION_MODE=delete. Logs counts, never emails.
+//   3. Email verification retention, dry run unless VERIFY_RETENTION_MODE=delete:
+//      purge_email_verifications (used or expired links older than 1 day) and
+//      purge_unverified_signups (signups still unverified 7 days after created_at).
 // Protected by CRON_SECRET; see docs/DATABASE.md "Deploy checklist".
 
+type Step = RetentionResult | "error";
+type VerifyRetention = { tokens: Step; unverifiedSignups: Step };
+
 type Body =
-  | { ok: true; pinged: boolean; retention: RetentionResult | "skipped" | "error" }
+  | {
+      ok: true;
+      pinged: boolean;
+      retention: RetentionResult | "skipped" | "error";
+      verifyRetention: VerifyRetention | "skipped";
+    }
   | { ok: false; reason: "cron_unconfigured" | "unauthorized" | "store_error" };
 
 export async function GET(request: Request) {
@@ -32,7 +43,7 @@ export async function GET(request: Request) {
   const supabase = getSupabaseStore();
   if (!supabase) {
     logServer("warn", "keepalive_skipped", { reason: "supabase_not_configured" });
-    return reply<Body>(200, { ok: true, pinged: false, retention: "skipped" });
+    return reply<Body>(200, { ok: true, pinged: false, retention: "skipped", verifyRetention: "skipped" });
   }
 
   try {
@@ -52,8 +63,27 @@ export async function GET(request: Request) {
     logServer("error", "lead_retention_failed", storeErrorFields(err));
   }
 
+  // Each step logs and fails on its own; a missing function never fails the keepalive.
+  const verifyDryRun = process.env.VERIFY_RETENTION_MODE?.trim() !== "delete";
+  async function step(event: string, run: () => Promise<RetentionResult>): Promise<Step> {
+    try {
+      const result = await run();
+      logServer("info", event, { mode: result.mode, count: result.count });
+      return result;
+    } catch (err) {
+      logServer("error", `${event}_failed`, storeErrorFields(err));
+      return "error";
+    }
+  }
+  const verifyRetention: VerifyRetention = {
+    tokens: await step("verify_token_retention", () => supabase.purgeEmailVerifications(verifyDryRun)),
+    unverifiedSignups: await step("unverified_signup_retention", () =>
+      supabase.purgeUnverifiedSignups(verifyDryRun),
+    ),
+  };
+
   logServer("info", "keepalive_ok");
-  return reply<Body>(200, { ok: true, pinged: true, retention });
+  return reply<Body>(200, { ok: true, pinged: true, retention, verifyRetention });
 }
 
 const notAllowed = methodNotAllowed("GET");

@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { isHoneypotHit } from "@/lib/honeypot";
 import { getClientIp } from "@/lib/server/client-ip";
 import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
 import { isJsonContentType, readJsonBody } from "@/lib/server/read-json";
 import { rateLimitKey, signupLimiter } from "@/lib/server/rate-limit";
 import { logServer, saveSignup, storeErrorFields, storeFailureStatus } from "@/lib/server/store";
+import { issueVerification } from "@/lib/server/verification";
 import { validateSignup, type SignupErrors } from "@/lib/signup-schema";
 import { cleanText, truncate } from "@/lib/text";
 
@@ -14,6 +16,10 @@ import { cleanText, truncate } from "@/lib/text";
 // /welcome, but the first profile stays as it was: emails aren't verified, so letting
 // a resubmit overwrite would let anyone rewrite someone else's name and phone.
 // Changes go through the privacy contact and the manual SQL in docs/DATABASE.md.
+//
+// After a save (new or duplicate) we email a verification link from after(), so the
+// response is the same, and takes the same time, whether the address is new, already
+// signed up but unverified (fresh link, max 3/hour), or already verified (nothing sent).
 
 // Larger than /api/enroll: 280-char answer, emoji chips and up to 20
 // attribution values of 200 chars each.
@@ -94,6 +100,9 @@ export async function POST(request: Request) {
   // Same response for new and existing emails: no enumeration.
   if (created === false) logServer("info", "signup_duplicate", { domain });
   else logServer("info", "signup_saved", { domain, neighborhood: data.neighborhood });
+  after(async () => {
+    await issueVerification(data.email);
+  });
   return reply(200, { ok: true });
 }
 

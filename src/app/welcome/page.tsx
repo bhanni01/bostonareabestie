@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ResendForm } from "@/components/verify/resend-form";
 import { site } from "@/config/site";
 import { welcomePage } from "@/content/landing";
 
@@ -8,7 +9,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   alternates: { canonical: "/welcome" },
 };
-
 
 export default function WelcomePage() {
   return (
@@ -42,6 +42,14 @@ export default function WelcomePage() {
           </li>
         ))}
       </ol>
+
+      <section aria-labelledby="resend-heading" className="glass-card mt-6 rounded-[32px] p-5 sm:p-7">
+        <h2 id="resend-heading" className="font-bold text-bestie-ink">
+          {welcomePage.resendHeading}
+        </h2>
+        <p className="mt-1 mb-4 leading-relaxed text-bestie-ink-soft">{welcomePage.resendBody}</p>
+        <ResendForm />
+      </section>
 
       <div className="mt-8 text-center">
         <Link

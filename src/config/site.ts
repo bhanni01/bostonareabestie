@@ -33,7 +33,13 @@ export const site = {
     email: "hello@bostonareabestie.com",
     governingState: "Massachusetts",
     venue: "Suffolk County, Massachusetts",
-    effectiveDate: "October 25, 2026",
+    effectiveDate: "October 29, 2026",
+  },
+  // Sender for transactional email (src/lib/server/email.ts). The domain must be verified in
+  // Resend. Replies go to the human inbox, not the no-reply sender.
+  email: {
+    verifyFrom: "Boston Area Bestie <verify@bostonareabestie.com>",
+    replyTo: "hello@bostonareabestie.com",
   },
   // Where the landing form hands off to. Defaults to our own /signup page.
   signupPath: process.env.NEXT_PUBLIC_SIGNUP_URL || "/signup",

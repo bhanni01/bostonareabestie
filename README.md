@@ -2,7 +2,8 @@
 
 Landing page and signup funnel for a friend-matching service in Boston. A visitor enters a work or
 school email on `/`, lands on `/signup` with the email prefilled, fills in a short profile, and ends
-on `/welcome`. Consumer inboxes (gmail, yahoo, outlook and friends) are turned away.
+on `/welcome`, which asks them to confirm the email from a link we send. Consumer inboxes (gmail,
+yahoo, outlook and friends) are turned away.
 
 Built with Next.js 16.4 (App Router, Turbopack, Cache Components), React 19.3, TypeScript 5.9 strict
 and Tailwind CSS 4.3. No runtime dependencies beyond Next and React: validation, rate limiting and
@@ -17,7 +18,8 @@ npm run dev                  # http://localhost:3000
 ```
 
 In dev with no storage configured, leads and signups are appended to `.data/leads.jsonl` and
-`.data/signups.jsonl` (gitignored).
+`.data/signups.jsonl` (gitignored). Verification links live in memory, and without
+`RESEND_API_KEY` the link is printed to the dev server console: open it to test `/verify`.
 
 ## Scripts
 
@@ -28,7 +30,7 @@ In dev with no storage configured, leads and signups are appended to `.data/lead
 | `npm run start` | Serve the build. `PORT=3100 npm run start` to pick a port. |
 | `npm run lint` | ESLint 9 flat config |
 | `npm run typecheck` | `next typegen && tsc --noEmit` (route types, then strict type check) |
-| `npm test` | Vitest unit tests in `tests/` (validators, text cleanup, attribution, client IP, rate limiter, store adapters, API routes, keepalive cron) |
+| `npm test` | Vitest unit tests in `tests/` (validators, text cleanup, attribution, client IP, rate limiter, store adapters, API routes, email verification, keepalive cron) |
 | `npm run test:watch` | Vitest in watch mode |
 
 API smoke test against a running server: `bash .claude/skills/landing-page-qa/api-matrix.sh`
@@ -54,6 +56,8 @@ never put a secret behind that prefix. The full annotated list is in `.env.examp
 | `SIGNUP_WEBHOOK_SECRET` | server, secret | none | Signs webhook bodies with HMAC-SHA256 |
 | `CRON_SECRET` | server, secret | none | Bearer token Vercel Cron sends to `/api/cron/keepalive`. 16+ chars, or the route answers 503. |
 | `LEADS_RETENTION_MODE` | server | dry run | `delete` lets the cron delete stale leads. Anything else only counts them. |
+| `RESEND_API_KEY` | server, secret | none | Sends the verification email through Resend. Unset in dev: the link is printed to the server console. Unset in production: no email, log `verify_email_unconfigured`. |
+| `VERIFY_RETENTION_MODE` | server | dry run | `delete` lets the cron delete used/expired verify links (1 day+) and signups unverified after 7 days. Anything else only counts them. |
 | `VERCEL` | set by Vercel | none | Don't set it yourself. `1` makes the app trust `x-vercel-forwarded-for` and send `upgrade-insecure-requests`. |
 
 Public env vars fall back to their default when unset **or empty** (`src/config/site.ts` uses `||`).
@@ -116,6 +120,29 @@ with `Cache-Control: no-store`.
 
 Logs are one JSON line per event and carry the email domain, never the full email, phone or IP.
 
+## Email verification
+
+After a successful `POST /api/signup`, the server emails a link from
+`Boston Area Bestie <verify@bostonareabestie.com>` (reply-to `hello@bostonareabestie.com`, both in
+`src/config/site.ts`) through Resend's REST API. The link is `/verify?token=<43 chars>`: 32 random
+bytes, base64url. Only `SHA-256(token)` is stored. It expires after 30 minutes and works once.
+
+- `GET /verify` only renders a "confirm my email" button. It never consumes the token, because
+  corporate mail scanners (Outlook Safe Links and friends) open every link in an email first.
+  The page is `noindex`, sends `Referrer-Policy: no-referrer`, and drops the token from the
+  address bar after a result.
+- `POST /api/verify {token}` consumes it atomically in `public.consume_email_verification` and
+  answers `200 {"ok":true,"status":"verified"|"expired"|"used"|"invalid"}`. 10/min per IP.
+- `POST /api/verify/resend {email, bestie_hp}` answers `200 {"ok":true}` for every well-formed
+  request (unknown, verified, over the cap or invalid address alike). 3/min per IP, plus 3 links
+  per email per hour in SQL.
+- New and repeat signups get the same response. An unverified repeat gets a fresh link (under
+  the cap), a verified one gets nothing. The mail goes out in `after()`, so timing doesn't tell.
+- Only verified signups (`email_verified_at is not null`) should be matched. Matching isn't built
+  yet; whoever builds it must filter on that column.
+
+Schema, SQL functions and the owner checklist: [docs/DATABASE.md](docs/DATABASE.md#migration-email-verification).
+
 ## Rate limiting
 
 The limiter in `src/lib/server/rate-limit.ts` keeps counters in memory, per serverless instance, so
@@ -139,6 +166,10 @@ so the free project doesn't pause after about 7 idle days, then calls the `purge
 leads older than 12 months that never became signups are counted (dry run, the default) or deleted
 (`LEADS_RETENTION_MODE=delete`). It logs `lead_retention` with the mode and count, never emails. If
 the function doesn't exist yet, it logs `lead_retention_failed` and the keepalive still returns 200.
+It then runs `purge_email_verifications` (used or expired links older than 1 day) and
+`purge_unverified_signups` (signups still unverified 7 days after `created_at`), both dry runs
+unless `VERIFY_RETENTION_MODE=delete`. Logs `verify_token_retention` and
+`unverified_signup_retention` with mode and count.
 
 ## Deploy on Vercel
 
@@ -163,26 +194,33 @@ src/
   app/
     page.tsx               landing page (Server Component)
     signup/                profile form (client leaf: signup-form.tsx)
-    welcome/               done page, noindex
+    welcome/               "check your inbox" page with the resend form, noindex
+    verify/                confirm button for the emailed link (never consumes on GET), noindex
     api/enroll/route.ts    step 1: save the email as a lead
-    api/signup/route.ts    step 2: save the full profile
-    api/cron/keepalive/    daily Supabase ping + stale-lead retention (vercel.json)
+    api/signup/route.ts    step 2: save the full profile, then email a verification link
+    api/verify/            POST: consume a link; resend/: send a new one
+    api/cron/keepalive/    daily Supabase ping + lead and verification retention (vercel.json)
     careers/, legal/[doc]/ footer pages
     icon.tsx, apple-icon.tsx, opengraph-image.tsx, manifest.ts, robots.ts, sitemap.ts
     globals.css            Tailwind import, --bestie-* tokens, @theme inline, @utility glass-card
   components/landing/      landing sections; email-form.tsx and site-header.tsx are the client leaves
+  components/verify/       verify-panel.tsx (confirm button) and resend-form.tsx, client leaves
   config/site.ts           brand, URLs, UTM defaults, public env flags (rebrand here)
   content/landing.ts       all user-facing copy, neighborhoods, bestie types
   content/legal.ts         terms, privacy and cookie policies rendered by legal/[doc]
+  content/email.ts         verification email copy
   lib/
     email.ts               checkWorkEmail, detectSchool (shared by forms and routes)
     signup-schema.ts       validateSignup, phone normalization (shared)
     text.ts                cleanText, charLength, truncate (code points, shared)
     honeypot.ts            HONEYPOT_FIELD ("bestie_hp"), isHoneypotHit (shared)
+    verify.ts              token shape, TTL, statuses, sessionStorage helpers (shared)
     analytics.ts, attribution.ts
-    server/                server-only: client-ip, cron-auth, http (reply, JSON 405), read-json, rate-limit, store
+    server/                server-only: client-ip, cron-auth, email (Resend), http (reply, JSON 405),
+                           read-json, rate-limit, store, verification (tokens, issue, dev store)
 tests/                     Vitest unit tests
-docs/                      DATABASE.md (schema, retention SQL, deploy checklist), REA-FINDINGS.md
+docs/                      DATABASE.md (schema, retention SQL, deploy checklist), REA-FINDINGS.md,
+                           migrations/002_email_verification.sql
 vercel.json                cron schedule for /api/cron/keepalive
 ```
 

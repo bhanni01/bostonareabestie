@@ -4,6 +4,7 @@
 // src/lib/server/store.ts): if data collection, vendors or texting change, update them here.
 
 import { site } from "@/config/site";
+import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
 export type LegalBlock = string | { list: string[] };
 export type LegalSection = { id: string; heading: string; blocks: LegalBlock[] };
@@ -48,7 +49,7 @@ const terms: LegalDoc = {
       id: "account",
       heading: "2. your account and verification",
       blocks: [
-        "You sign up with a work or school email address. We may ask you to confirm that you control that address and to complete a live selfie check so we can confirm you are a real person. You agree to:",
+        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. We may also ask you to complete a live selfie check so we can confirm you are a real person. You agree to:`,
         {
           list: [
             "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
@@ -236,6 +237,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Email address: your work or school email, used to confirm you are a real person and to contact you about your account. We never email your coworkers or classmates.",
+            "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used.",
             "Mobile phone number: used to text you introductions, your selfie-check link and account messages.",
             "First name: shown to members you are introduced to.",
             "Neighborhood: used to suggest friends near you.",
@@ -244,12 +246,13 @@ const privacy: LegalDoc = {
             "Messages you send us, for example by text or email.",
           ],
         },
+        `Confirming your email: after you sign up, we send one email to the address you gave us with a link to confirm it is yours. The link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. Opening the link does not confirm anything by itself; you confirm by tapping the button on the page it opens. You can ask for a new link, up to 3 per hour. If you do not confirm within 7 days, we delete your sign-up. The email contains no tracking pixels or tracked links.`,
         "Information collected automatically:",
         {
           list: [
             "Campaign information: if you arrive from an ad or a tracked link, the campaign parameters in the address (utm_source, utm_medium, utm_campaign, utm_content, utm_term) and ad click identifiers (gclid, gbraid, wbraid, fbclid, ttclid, sccid). These are kept in your browser's local storage and sent to us when you submit your email and when you sign up, so we can tell which campaigns bring people in.",
             "The page that referred you to us, and your browser's user-agent string (browser and device type).",
-            "IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load, and the sign-up page address contains your email.",
+            `IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load, and the sign-up page address contains your email. The confirmation page address contains your one-time link code, which stops working once used or after ${VERIFY_TTL_MINUTES} minutes.`,
           ],
         },
       ],
@@ -275,7 +278,7 @@ const privacy: LegalDoc = {
       blocks: [
         {
           list: [
-            "To create and verify your account and keep it secure.",
+            "To create and verify your account and keep it secure, including emailing you a link to confirm your email address.",
             "To suggest and send introductions that match your preferences.",
             "To text and email you about introductions, your account and changes to the Service.",
             "To keep members safe, investigate reports, and prevent fraud, spam and abuse.",
@@ -293,7 +296,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Members you are introduced to see your first name and the profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
-            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), our text-message provider and our identity-verification provider. They may only use it to provide services to us.",
+            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you), our text-message provider and our identity-verification provider. They may only use it to provide services to us.",
             "Authorities or others when we believe in good faith it is required by law, or needed to protect someone's safety or our rights.",
             "A buyer or successor if we are involved in a merger, acquisition or sale of assets, subject to this policy.",
           ],
@@ -309,6 +312,8 @@ const privacy: LegalDoc = {
           list: [
             "Account and profile information: while your account is open. When you ask us to delete your account, we delete it within 30 days, except where the law requires us to keep it.",
             "Waitlist emails from people who never finish signing up: up to 12 months from when you first gave us your email, then deleted.",
+            "Sign-ups whose email is never confirmed: deleted 7 days after you sign up.",
+            `Email confirmation links: each link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. We delete the record of a used or expired link about a day later.`,
             "Records of your text-message consent and opt-outs: for as long as the law requires, typically up to 4 years, to show we followed texting rules.",
             "Backups: deleted data may stay in encrypted backups for up to 30 more days before it is overwritten.",
           ],
@@ -323,7 +328,7 @@ const privacy: LegalDoc = {
           list: [
             "Texts: reply STOP to any message to stop texts, or HELP for help.",
             `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. This is also how you change your profile: submitting the sign-up form again keeps your original answers.`,
-            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device.",
+            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email kept in session storage for the resend button is removed when you close the tab.",
           ],
         },
         "Depending on where you live, you may have additional rights, such as to know what we hold about you, to get a copy, to correct or delete it, and to appeal our decision on a request. You can use any of these rights by emailing us. We will verify your request by confirming you control the email address on the account, and we will not treat you differently for using your rights. Because we do not sell or share personal information for targeted advertising, we treat Global Privacy Control signals as a confirmation of that choice.",
@@ -387,6 +392,7 @@ const cookies: LegalDoc = {
           list: [
             "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you submit your email or the sign-up form.",
             "Sign-up hand-off (page address, essential): your email and campaign parameters are carried from the landing page to the sign-up page in the page address so you do not have to type them again.",
+            "Resend button (session storage, essential): after you sign up, we keep your email under the key \"bestie_verify_email\" in your browser's session storage so the \"send me a new link\" button knows where to send it. It is never put in a page address, and your browser deletes it when you close the tab.",
           ],
         },
         "We do not currently set any advertising or analytics cookies, and we do not load third-party ad pixels or analytics scripts. If we add any in the future, we will update this policy first and, where the law requires, ask for your consent.",

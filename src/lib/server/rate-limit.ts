@@ -63,6 +63,10 @@ const MINUTE = 60_000;
 
 export const enrollLimiter = createMemoryRateLimiter({ limit: 5, windowMs: MINUTE });
 export const signupLimiter = createMemoryRateLimiter({ limit: 3, windowMs: MINUTE });
+// Confirm clicks. Tokens have 256 bits, so this is about load, not guessing.
+export const verifyLimiter = createMemoryRateLimiter({ limit: 10, windowMs: MINUTE });
+// "send me a new link". The per-email cap (3/hour) lives in SQL; this one is per IP.
+export const resendLimiter = createMemoryRateLimiter({ limit: 3, windowMs: MINUTE });
 
 export function rateLimitKey(route: string, ip: string): string {
   return `${route}:${ip}`;

@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://proj.supabase.co/rest/v1/");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY);
   vi.stubEnv("LEADS_RETENTION_MODE", "");
+  vi.stubEnv("VERIFY_RETENTION_MODE", "");
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input) =>
     String(input).includes("/rpc/") ? Response.json(3) : Response.json([{ id: 1 }]),
@@ -38,13 +39,29 @@ describe("GET /api/cron/keepalive", () => {
     const res = await get(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, pinged: true, retention: { mode: "dry_run", count: 3 } });
+    expect(await res.json()).toEqual({
+      ok: true,
+      pinged: true,
+      retention: { mode: "dry_run", count: 3 },
+      verifyRetention: {
+        tokens: { mode: "dry_run", count: 3 },
+        unverifiedSignups: { mode: "dry_run", count: 3 },
+      },
+    });
     const urls = fetchMock.mock.calls.map(([u]) => String(u));
     expect(urls).toEqual([
       "https://proj.supabase.co/rest/v1/leads?select=id&limit=1",
       "https://proj.supabase.co/rest/v1/rpc/purge_stale_leads",
+      "https://proj.supabase.co/rest/v1/rpc/purge_email_verifications",
+      "https://proj.supabase.co/rest/v1/rpc/purge_unverified_signups",
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ dry_run: true });
+    for (const i of [1, 2, 3]) {
+      expect(JSON.parse(String(fetchMock.mock.calls[i]?.[1]?.body))).toEqual({ dry_run: true });
+    }
+    for (const event of ["verify_token_retention", "unverified_signup_retention"]) {
+      const l = logs.lines.find((x) => x.includes(`"event":"${event}"`)) ?? "";
+      expect(JSON.parse(l)).toMatchObject({ mode: "dry_run", count: 3 });
+    }
     const line = logs.lines.find((l) => l.includes('"event":"lead_retention"')) ?? "";
     expect(JSON.parse(line)).toMatchObject({ mode: "dry_run", count: 3 });
     expect(logs.text()).not.toContain(SECRET);
@@ -56,6 +73,37 @@ describe("GET /api/cron/keepalive", () => {
     const res = await get(`Bearer ${SECRET}`);
     expect(await res.json()).toMatchObject({ retention: { mode: "delete", count: 3 } });
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ dry_run: false });
+    // Verification retention has its own switch and stays a dry run.
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({ dry_run: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toEqual({ dry_run: true });
+  });
+
+  it("VERIFY_RETENTION_MODE=delete purges old links and unverified signups", async () => {
+    vi.stubEnv("VERIFY_RETENTION_MODE", "delete");
+    const res = await get(`Bearer ${SECRET}`);
+    expect(await res.json()).toMatchObject({
+      retention: { mode: "dry_run" },
+      verifyRetention: { tokens: { mode: "delete", count: 3 }, unverifiedSignups: { mode: "delete", count: 3 } },
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ dry_run: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({ dry_run: false });
+    expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toEqual({ dry_run: false });
+  });
+
+  it("one missing verification function doesn't stop the other or the keepalive", async () => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes("purge_email_verifications")
+        ? Response.json({ code: "PGRST202", message: "Could not find the function" }, { status: 404 })
+        : String(input).includes("/rpc/")
+          ? Response.json(2)
+          : Response.json([]),
+    );
+    const res = await get(`Bearer ${SECRET}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      verifyRetention: { tokens: "error", unverifiedSignups: { mode: "dry_run", count: 2 } },
+    });
+    expect(logs.text()).toContain("verify_token_retention_failed");
   });
 
   it.each([undefined, "", `Bearer ${SECRET}x`, `Bearer ${SECRET.slice(1)}`, SECRET, `Basic ${SECRET}`, "Bearer "])(
@@ -102,7 +150,7 @@ describe("GET /api/cron/keepalive", () => {
     );
     const res = await get(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, pinged: true, retention: "error" });
+    expect(await res.json()).toMatchObject({ ok: true, pinged: true, retention: "error" });
     expect(logs.text()).toContain("PGRST202");
   });
 
@@ -110,7 +158,7 @@ describe("GET /api/cron/keepalive", () => {
     vi.stubEnv("SUPABASE_URL", "");
     const res = await get(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, pinged: false, retention: "skipped" });
+    expect(await res.json()).toEqual({ ok: true, pinged: false, retention: "skipped", verifyRetention: "skipped" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

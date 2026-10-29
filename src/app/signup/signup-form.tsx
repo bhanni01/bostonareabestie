@@ -14,7 +14,9 @@ import { site } from "@/config/site";
 import { bestieTypes, neighborhoods, signupPage } from "@/content/landing";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
+import { retryAfterSeconds } from "@/lib/retry-after";
 import { charLength } from "@/lib/text";
+import { rememberVerifyEmail } from "@/lib/verify";
 import {
   LIMITS,
   MEET_OPTIONS,
@@ -50,17 +52,6 @@ function formatPhone(raw: string): string {
   if (!e164) return raw;
   const d = e164.slice(2);
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
-}
-
-/** Retry-After in whole seconds (delta-seconds or HTTP date), or null if absent or junk. */
-function retryAfterSeconds(header: string | null): number | null {
-  if (!header) return null;
-  const trimmed = header.trim();
-  const seconds = /^\d+$/.test(trimmed)
-    ? Number(trimmed)
-    : (Date.parse(trimmed) - Date.now()) / 1000;
-  if (!Number.isFinite(seconds) || seconds <= 0) return null;
-  return Math.min(Math.ceil(seconds), 3600);
 }
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -209,6 +200,8 @@ export function SignupForm({ initialEmail }: { initialEmail: string }) {
           neighborhood: local.data.neighborhood,
           bestie_type_count: local.data.bestieTypes.length,
         });
+        // /welcome offers "resend" without the address ever going in a URL.
+        rememberVerifyEmail(local.data.email);
         router.push("/welcome");
         return; // keep the button busy while navigating
       }

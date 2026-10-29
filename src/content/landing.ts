@@ -1,5 +1,7 @@
 // All landing-page copy. Components render this; they should not hardcode strings.
 
+import { VERIFY_TTL_MINUTES } from "@/lib/verify";
+
 export const hero = {
   kicker: "boston area bestie",
   headline: "find your bestie in boston",
@@ -37,7 +39,7 @@ export const howItWorks = {
   steps: [
     {
       title: "sign up with your work or school email",
-      body: "it's how we know you're real. then we text you a link for a quick live selfie check and you're in.",
+      body: "it's how we know you're real. confirm it from the link we email you, then we text you a link for a quick live selfie check and you're in.",
     },
     {
       title: "tell us what kind of friend you want",
@@ -63,7 +65,7 @@ export const faq = {
     },
     {
       q: "why do you need my work email?",
-      a: "signing up with your work email is how we keep everyone here real. we never email your coworkers. students can use their school email.",
+      a: "signing up with your work email is how we keep everyone here real. we email you one link to confirm it's yours, and we never email your coworkers. students can use their school email.",
     },
     {
       q: "what's the selfie check?",
@@ -181,10 +183,14 @@ export const signupPage = {
 } as const;
 
 export const welcomePage = {
-  title: "you're in!",
-  heading: "you're in!",
-  intro: "thanks for signing up. here's what happens next.",
+  title: "check your inbox",
+  heading: "check your inbox",
+  intro: `we just emailed you a link to confirm your email. tap it within ${VERIFY_TTL_MINUTES} minutes and you're in.`,
   steps: [
+    {
+      title: "confirm your email",
+      body: `open the email from boston area bestie and tap “confirm my email”. the link works once and expires in ${VERIFY_TTL_MINUTES} minutes.`,
+    },
     {
       title: "watch for a text",
       body: "we'll send a link for your quick live selfie check. it takes about 30 seconds.",
@@ -193,10 +199,73 @@ export const welcomePage = {
       title: "bestie wednesday",
       body: "intros go out by text on wednesdays, to someone who'd pick you too.",
     },
+  ],
+  resendHeading: "didn't get it?",
+  resendBody: "check spam or promotions first. still nothing? we'll send a new one.",
+  homeLabel: "back home",
+} as const;
+
+// "send me a new link" form on /welcome and /verify (src/components/verify/resend-form.tsx).
+export const resendCopy = {
+  emailLabel: "work or school email",
+  emailPlaceholder: "you@work.com or you@school.edu",
+  storedNote: "we'll send it to the email you just signed up with.",
+  submitLabel: "send me a new link",
+  submittingLabel: "sending…",
+  sentLabel: "sent",
+  sent: "if that email is signed up and not confirmed yet, a new link is on its way. give it a minute.",
+  errors: {
+    rateLimited: (seconds: number | null) =>
+      seconds === null || seconds >= 60
+        ? "that's a lot of resends. give it a minute, then try again."
+        : `that's a lot of resends. give it ${seconds} seconds, then try again.`,
+    network: "we couldn't reach the server. check your connection and try again.",
+    server: "something broke on our end. try again in a minute.",
+  },
+} as const;
+
+export const verifyPage = {
+  title: "confirm your email",
+  kicker: "almost there",
+  kickerVerified: "all set",
+  heading: "confirm your email",
+  intro: "one tap and your email is confirmed.",
+  button: "confirm my email",
+  submitting: "confirming…",
+  results: {
+    verified: {
+      heading: "you're verified",
+      body: "your email is confirmed. here's what happens next.",
+    },
+    expired: {
+      heading: "this link expired",
+      body: `links last ${VERIFY_TTL_MINUTES} minutes. we can send you a fresh one.`,
+    },
+    used: {
+      heading: "this link was already used",
+      body: "if you already confirmed, you're all set. if not, get a new link below.",
+    },
+    invalid: {
+      heading: "this link doesn't work",
+      body: "it may be missing a piece. open the link straight from the email, or get a new one below.",
+    },
+  },
+  nextSteps: [
     {
-      title: "say hi",
-      body: "reply to the intro and make a plan. coffee, a run, a sox game. your call.",
+      title: "watch for a text",
+      body: "we'll send a link for your quick live selfie check. it takes about 30 seconds.",
+    },
+    {
+      title: "intros on wednesdays",
+      body: "every wednesday we text you an intro to a verified friend who'd pick you too.",
     },
   ],
+  resendHeading: "send me a new link",
+  errors: {
+    rateLimited: "whoa, that's a lot of taps. give it a minute, then try again.",
+    unavailable: "we're having trouble right now. your link still works, try again in a minute.",
+    server: "something broke on our end. your link still works, so give it another try.",
+    network: "we couldn't reach the server. check your connection and try again.",
+  },
   homeLabel: "back home",
 } as const;

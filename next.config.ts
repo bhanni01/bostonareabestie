@@ -49,7 +49,12 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The verify link carries a one-time token in its query string. no-referrer keeps it out
+      // of Referer headers to anything the page loads or links to. Later entries win in Next.
+      { source: "/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
   },
 };
 

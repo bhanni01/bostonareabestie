@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { SignupData } from "@/lib/signup-schema";
+import { isVerifyStatus, type VerifyStatus } from "@/lib/verify";
 
 // Storage adapter, picked from env in this order:
 //   1. SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY -> Supabase REST insert-only
@@ -223,6 +224,17 @@ async function providerError(res: Response): Promise<{ code?: string; message?: 
 
 export type RetentionResult = { mode: "dry_run" | "delete"; count: number };
 
+/**
+ * What public.create_email_verification reports. Only "created" means a link should be
+ * sent; the others are silent no-ops so the API never reveals who signed up.
+ */
+export const CREATE_VERIFICATION_STATUSES = ["created", "rate_limited", "already_verified", "no_signup"] as const;
+export type CreateVerificationStatus = (typeof CREATE_VERIFICATION_STATUSES)[number];
+
+function isCreateVerificationStatus(v: unknown): v is CreateVerificationStatus {
+  return typeof v === "string" && (CREATE_VERIFICATION_STATUSES as readonly string[]).includes(v);
+}
+
 function supabaseStore(baseUrl: string, serviceKey: string) {
   const root = supabaseRoot(baseUrl);
   const auth = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
@@ -255,6 +267,32 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
     throw new StoreWriteError("supabase", res.status, code, message);
   }
 
+  /** POST /rest/v1/rpc/<fn>. Returns the parsed JSON body (a scalar for our functions). */
+  async function rpc(fn: string, args: Record<string, unknown>, retryNetwork: boolean): Promise<unknown> {
+    const res = await send(
+      "supabase",
+      `${root}/rest/v1/rpc/${fn}`,
+      {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      },
+      retryNetwork,
+    );
+    if (!res.ok) {
+      const { code, message } = await providerError(res);
+      throw new StoreWriteError("supabase", res.status, code, message);
+    }
+    return res.json().catch(() => null);
+  }
+
+  // A dry run is a read, safe to retry. The functions return a row count, never emails.
+  async function purge(fn: string, dryRun: boolean): Promise<RetentionResult> {
+    const body = await rpc(fn, { dry_run: dryRun }, dryRun);
+    const count = typeof body === "number" ? body : Number(body);
+    return { mode: dryRun ? "dry_run" : "delete", count: Number.isFinite(count) ? count : 0 };
+  }
+
   return {
     kind: "supabase" as const,
     saveLead: (lead: Lead) => insertIgnore("leads", leadRow(lead)),
@@ -275,24 +313,34 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
     },
 
     /** Calls public.purge_stale_leads (docs/DATABASE.md). Returns a row count, never emails. */
-    async purgeStaleLeads(dryRun: boolean): Promise<RetentionResult> {
-      const res = await send(
-        "supabase",
-        `${root}/rest/v1/rpc/purge_stale_leads`,
-        {
-          method: "POST",
-          headers: { ...auth, "Content-Type": "application/json" },
-          body: JSON.stringify({ dry_run: dryRun }),
-        },
-        dryRun, // a dry run is a read, safe to retry
-      );
-      if (!res.ok) {
-        const { code, message } = await providerError(res);
-        throw new StoreWriteError("supabase", res.status, code, message);
-      }
-      const body: unknown = await res.json().catch(() => null);
-      const count = typeof body === "number" ? body : Number(body);
-      return { mode: dryRun ? "dry_run" : "delete", count: Number.isFinite(count) ? count : 0 };
+    purgeStaleLeads: (dryRun: boolean) => purge("purge_stale_leads", dryRun),
+
+    /** Calls public.purge_email_verifications: used or expired links older than 1 day. */
+    purgeEmailVerifications: (dryRun: boolean) => purge("purge_email_verifications", dryRun),
+
+    /** Calls public.purge_unverified_signups: signups still unverified 7 days after created_at. */
+    purgeUnverifiedSignups: (dryRun: boolean) => purge("purge_unverified_signups", dryRun),
+
+    /**
+     * Calls public.create_email_verification, which checks the signup exists and is not
+     * verified, enforces the per-email hourly cap and inserts the token hash, all under one
+     * per-email lock. Not retried: a lost response may still have inserted a row.
+     */
+    async createEmailVerification(email: string, tokenHash: string): Promise<CreateVerificationStatus> {
+      const body = await rpc("create_email_verification", { p_email: email, p_token_hash: tokenHash }, false);
+      if (isCreateVerificationStatus(body)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /**
+     * Calls public.consume_email_verification: one UPDATE marks the link used only if it is
+     * unused and unexpired, then stamps signups.email_verified_at. Never retried, since a
+     * second call would answer "used".
+     */
+    async consumeEmailVerification(tokenHash: string): Promise<VerifyStatus> {
+      const body = await rpc("consume_email_verification", { p_token_hash: tokenHash }, false);
+      if (isVerifyStatus(body)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
     },
   };
 }

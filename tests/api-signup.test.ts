@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bestieTypes, neighborhoods } from "@/content/landing";
 import { captureLogs, freshIp, jsonRequest, rawRequest } from "./helpers";
 
+const pending = vi.hoisted(() => [] as Array<() => unknown>);
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
+vi.mock("@/lib/server/verification", () => ({ issueVerification: vi.fn(async () => "sent") }));
+
 vi.mock("@/lib/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/store")>();
   return { ...actual, saveLead: vi.fn(async () => {}), saveSignup: vi.fn(async () => {}) };
@@ -11,6 +15,8 @@ const route = await import("@/app/api/signup/route");
 const { POST } = route;
 const store = await import("@/lib/server/store");
 const saveSignup = vi.mocked(store.saveSignup);
+const { issueVerification } = await import("@/lib/server/verification");
+const issueMock = vi.mocked(issueVerification);
 
 const URL = "http://localhost/api/signup";
 const EMAIL = "jordan.secretname@acme-corp.io";
@@ -33,6 +39,8 @@ let logs: ReturnType<typeof captureLogs>;
 beforeEach(() => {
   saveSignup.mockReset();
   saveSignup.mockResolvedValue({ created: true });
+  pending.length = 0;
+  issueMock.mockClear();
   logs = captureLogs();
 });
 afterEach(() => logs.restore());
@@ -40,6 +48,7 @@ afterEach(() => logs.restore());
 async function call(req: Request) {
   const res = await POST(req);
   const text = await res.text();
+  await Promise.all(pending.splice(0).map((fn) => fn()));
   return { res, text, body: JSON.parse(text) as Record<string, unknown> };
 }
 
@@ -232,6 +241,23 @@ describe("POST /api/signup", () => {
     const { res } = await call(jsonRequest(URL, { ...valid(), attribution: { fbclid: "a".repeat(500) } }));
     expect(res.status).toBe(200);
     expect(saveSignup.mock.calls[0]?.[0].attribution).toBeUndefined();
+  });
+
+  it("schedules a verification email for new and duplicate signups alike", async () => {
+    await call(jsonRequest(URL, valid()));
+    saveSignup.mockResolvedValueOnce({ created: false });
+    await call(jsonRequest(URL, valid()));
+    expect(issueMock).toHaveBeenCalledTimes(2);
+    expect(issueMock).toHaveBeenNthCalledWith(1, EMAIL);
+    expect(issueMock).toHaveBeenNthCalledWith(2, EMAIL);
+  });
+
+  it("no verification email for honeypot hits, invalid bodies or failed saves", async () => {
+    await call(jsonRequest(URL, { ...valid(), bestie_hp: "x" }));
+    await call(jsonRequest(URL, { ...valid(), phone: "nope" }));
+    saveSignup.mockRejectedValueOnce(new store.StoreUnavailableError());
+    await call(jsonRequest(URL, valid()));
+    expect(issueMock).not.toHaveBeenCalled();
   });
 
   it.each(["GET", "HEAD", "PUT", "PATCH", "DELETE"] as const)("%s returns JSON 405 with Allow: POST", async (method) => {

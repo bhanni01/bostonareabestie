@@ -15,7 +15,7 @@ Run in the Supabase SQL editor. Both tables are **insert-only** on `email`:
 `Prefer: resolution=ignore-duplicates,return=representation`, which is
 `INSERT ... ON CONFLICT (email) DO NOTHING`. The first row for an email wins.
 
-Why: emails aren't verified, so the old upsert (`merge-duplicates`) let anyone overwrite
+Why: an email is only verified after the row exists (see "Migration: email verification"), so the old upsert (`merge-duplicates`) let anyone overwrite
 another person's name, phone and preferences, or a lead's attribution, by typing their
 email. Now a repeat submission changes nothing, and the API answers the same
 `200 {"ok":true}` for new and existing emails so it never reveals who has signed up.
@@ -158,6 +158,11 @@ day; Vercel may fire it any time within that hour). The route:
    never emails. If the function doesn't exist yet it logs `lead_retention_failed`
    (`PGRST202`) and the keepalive still returns 200.
 
+4. Calls `purge_email_verifications` and `purge_unverified_signups` (see "Migration: email
+   verification" below). Dry run unless `VERIFY_RETENTION_MODE=delete`. Logs
+   `verify_token_retention` / `unverified_signup_retention` with `mode` and `count`. A missing
+   function logs `<event>_failed` and doesn't fail the keepalive.
+
 Check runs in Vercel > Project > Cron Jobs (or Logs, filter `/api/cron/keepalive`).
 
 ## Deploy checklist (owner)
@@ -224,7 +229,301 @@ Requests come to the privacy contact. Run in the SQL editor, replacing the addre
 -- Delete everything we hold for one person.
 delete from public.signups where email = lower(trim('person@example.com'));
 delete from public.leads   where email = lower(trim('person@example.com'));
+delete from public.email_verifications
+where email = lower(trim('person@example.com'));
 
 -- Or fix one field after confirming it's really them (reply from that inbox).
 update public.signups set first_name = 'New Name' where email = lower(trim('person@example.com'));
 ```
+
+## Migration: email verification
+
+Adds double opt-in: after `/api/signup`, the person gets an email with a link that proves they
+own the address. The same SQL is in
+[`docs/migrations/002_email_verification.sql`](migrations/002_email_verification.sql); paste
+either one. Every line is under 90 characters, and every statement is safe to run twice.
+
+What it adds:
+
+| Object | Job |
+| --- | --- |
+| `signups.email_verified_at` | `null` until the person confirms. **Only verified signups may be matched.** Matching isn't built yet; whoever builds it must filter `where email_verified_at is not null`. |
+| `email_verifications` | One row per link sent: `email`, `token_hash` (hex SHA-256 of the token, never the token), `expires_at` (created + 30 min), `used_at`, `created_at`. RLS on, no policies, no anon/authenticated grants. |
+| `create_email_verification(p_email, p_token_hash)` | Under a per-email lock: `'no_signup'` if there is no signup row, `'already_verified'`, `'rate_limited'` if 3 links were made for the email in the last hour, else inserts and returns `'created'`. Only `'created'` sends mail. |
+| `consume_email_verification(p_token_hash)` | One `UPDATE ... where used_at is null and expires_at > now()` marks the link used, then stamps `signups.email_verified_at`. Returns `'verified'`, `'expired'`, `'used'` or `'invalid'`, never the email. Two racing clicks get one `'verified'` and one `'used'`. |
+| `purge_email_verifications(dry_run)` | Counts or deletes used/expired links older than 1 day. |
+| `purge_unverified_signups(dry_run)` | Counts or deletes signups still unverified 7 days after `created_at`. |
+
+All four functions are `security invoker`, `set search_path = public`, revoked from
+`public, anon, authenticated` and granted to `service_role` only. The app calls them through
+`POST /rest/v1/rpc/<name>` with the service role key (`src/lib/server/store.ts`).
+
+How the app uses them:
+
+- `/api/signup` saves the row (insert-only, as before), then in `after()` creates a link and
+  emails it. The response is the same `200 {"ok":true}` and takes the same time whether the
+  address is new, already signed up but unverified (fresh link, max 3/hour) or verified (nothing).
+- `GET /verify?token=...` only shows a "confirm my email" button. Mail scanners such as Outlook
+  Safe Links open links before people do, so a GET must never consume. The button POSTs to
+  `/api/verify`, which hashes the token and calls `consume_email_verification`.
+- `/api/verify/resend` runs the same create-and-send path and always answers `200`.
+- The webhook adapter has nowhere to keep tokens: with only `SIGNUP_WEBHOOK_URL`, no
+  verification email goes out (log `verify_store_unsupported`).
+- Logs: `verify_email_sent` / `verify_email_failed` (domain + Resend status),
+  `verify_skipped_<status>` (domain), `verify_result` (status only),
+  `verify_email_unconfigured` (production without `RESEND_API_KEY`). Never the address or token.
+  The token does show up in Vercel's request log as part of the `/verify` URL; it is single use
+  and dies after 30 minutes.
+
+```sql
+-- Migration 002: email verification (double opt-in).
+-- Paste the whole file into Supabase > SQL Editor and click Run.
+-- Safe to run twice: every statement is "if not exists" or "create or replace".
+-- Every line is under 90 characters so a terminal can't cut one in half.
+--
+-- Keep in sync with src/lib/verify.ts:
+--   link lifetime  30 minutes  (VERIFY_TTL_MINUTES)
+--   send cap        3 per email per hour  (VERIFY_MAX_PER_HOUR)
+
+begin;
+
+-- 1. Signups get a verified timestamp. null = not verified yet.
+alter table public.signups
+  add column if not exists email_verified_at timestamptz;
+
+-- 2. One row per link sent. Only SHA-256(token) is stored, as hex.
+create table if not exists public.email_verifications (
+  id         bigint generated always as identity primary key,
+  email      text not null,
+  token_hash text not null unique,
+  expires_at timestamptz not null,
+  used_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- Serves the "3 per hour" count and the cleanup.
+create index if not exists email_verifications_email_created_idx
+  on public.email_verifications (email, created_at);
+
+-- RLS on, no policies: only the service role (the server) can touch it.
+alter table public.email_verifications enable row level security;
+revoke all on table public.email_verifications from anon, authenticated;
+
+-- 3. Create a link. Returns one of:
+--   'created'           row inserted, the app sends the email
+--   'rate_limited'      3 links already made for this email in the last hour
+--   'already_verified'  nothing to do
+--   'no_signup'         no signup row for this email
+-- The app answers the same 200 in every case.
+create or replace function public.create_email_verification(
+  p_email text,
+  p_token_hash text
+)
+returns text
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_email    text := lower(trim(p_email));
+  v_verified timestamptz;
+  v_recent   integer;
+begin
+  -- One caller per email at a time, so two requests can't both pass the count.
+  perform pg_advisory_xact_lock(hashtextextended(v_email, 0));
+
+  select s.email_verified_at into v_verified
+  from public.signups s
+  where s.email = v_email;
+  if not found then
+    return 'no_signup';
+  end if;
+  if v_verified is not null then
+    return 'already_verified';
+  end if;
+
+  select count(*) into v_recent
+  from public.email_verifications v
+  where v.email = v_email
+    and v.created_at > now() - interval '1 hour';
+  if v_recent >= 3 then
+    return 'rate_limited';
+  end if;
+
+  insert into public.email_verifications (email, token_hash, expires_at)
+  values (v_email, p_token_hash, now() + interval '30 minutes');
+  return 'created';
+end;
+$$;
+
+-- 4. Use a link. Returns 'verified' | 'expired' | 'used' | 'invalid'.
+-- The UPDATE marks the row used only while it is unused and unexpired, so two
+-- clicks racing each other get one 'verified' and one 'used'. Never returns the email.
+create or replace function public.consume_email_verification(
+  p_token_hash text
+)
+returns text
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_email   text;
+  v_used    timestamptz;
+  v_expires timestamptz;
+begin
+  update public.email_verifications
+     set used_at = now()
+   where token_hash = p_token_hash
+     and used_at is null
+     and expires_at > now()
+  returning email into v_email;
+
+  if v_email is not null then
+    update public.signups
+       set email_verified_at = coalesce(email_verified_at, now())
+     where email = v_email;
+    if found then
+      return 'verified';
+    end if;
+    -- The signup was deleted after the link went out.
+    return 'invalid';
+  end if;
+
+  select v.used_at, v.expires_at into v_used, v_expires
+  from public.email_verifications v
+  where v.token_hash = p_token_hash;
+  if not found then
+    return 'invalid';
+  end if;
+  if v_used is not null then
+    return 'used';
+  end if;
+  return 'expired';
+end;
+$$;
+
+-- 5. Cleanup for /api/cron/keepalive. Dry run (count only) unless dry_run = false.
+-- Links that were used or expired, and are more than 1 day old.
+create or replace function public.purge_email_verifications(
+  dry_run boolean default true
+)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  if dry_run then
+    select count(*) into n
+    from public.email_verifications v
+    where (v.used_at is not null or v.expires_at < now())
+      and v.created_at < now() - interval '1 day';
+  else
+    delete from public.email_verifications v
+    where (v.used_at is not null or v.expires_at < now())
+      and v.created_at < now() - interval '1 day';
+    get diagnostics n = row_count;
+  end if;
+  return n;
+end;
+$$;
+
+-- Signups still unverified 7 days after they were created.
+create or replace function public.purge_unverified_signups(
+  dry_run boolean default true
+)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  if dry_run then
+    select count(*) into n
+    from public.signups s
+    where s.email_verified_at is null
+      and s.created_at < now() - interval '7 days';
+  else
+    delete from public.signups s
+    where s.email_verified_at is null
+      and s.created_at < now() - interval '7 days';
+    get diagnostics n = row_count;
+  end if;
+  return n;
+end;
+$$;
+
+-- 6. Supabase grants EXECUTE on new functions to anon/authenticated by default.
+-- Only the server (service_role) may call these.
+revoke all on function public.create_email_verification(text, text)
+  from public, anon, authenticated;
+grant execute on function public.create_email_verification(text, text)
+  to service_role;
+
+revoke all on function public.consume_email_verification(text)
+  from public, anon, authenticated;
+grant execute on function public.consume_email_verification(text)
+  to service_role;
+
+revoke all on function public.purge_email_verifications(boolean)
+  from public, anon, authenticated;
+grant execute on function public.purge_email_verifications(boolean)
+  to service_role;
+
+revoke all on function public.purge_unverified_signups(boolean)
+  from public, anon, authenticated;
+grant execute on function public.purge_unverified_signups(boolean)
+  to service_role;
+
+commit;
+
+-- Ask PostgREST to pick up the new functions now instead of in a few seconds.
+notify pgrst, 'reload schema';
+```
+
+### Owner checklist: email verification
+
+1. **Resend.** In resend.com > Domains, add `bostonareabestie.com` and add the DNS records it
+   shows (SPF, DKIM, and the return-path MX) at your DNS host. Wait until the domain says
+   *Verified*. Then API Keys > Create, permission **Sending access**, domain
+   `bostonareabestie.com`. Copy the key (starts with `re_`).
+2. **Supabase.** SQL Editor > New query > paste `docs/migrations/002_email_verification.sql` >
+   Run. It should end with "Success. No rows returned". Check it took:
+   ```sql
+   select proname from pg_proc
+   where proname in ('create_email_verification','consume_email_verification',
+     'purge_email_verifications','purge_unverified_signups');
+   ```
+   Four rows. Run the SQL **before** deploying the code: until then `/api/verify` answers 500
+   and the signup log shows `verify_create_failed` with `PGRST202` (signups still save).
+3. **Vercel env.** Project > Settings > Environment Variables > Add `RESEND_API_KEY` = the key,
+   environment **Production** (add Preview too only if you want previews to send real mail).
+   Don't prefix it with `NEXT_PUBLIC_`. Leave `VERIFY_RETENTION_MODE` unset for now.
+4. **Deploy** (push to `main`, or Deployments > Redeploy so the new env var is picked up).
+5. **Check after deploy:**
+   - Sign up with your own work email. `/welcome` says "check your inbox". The email arrives
+     from `Boston Area Bestie <verify@bostonareabestie.com>`; replying goes to hello@.
+   - Open the link: you see a "confirm my email" button, not "you're verified". Tap it:
+     "you're verified", and the address bar shows `/verify` with no token.
+   - Open the same link again and tap: "this link was already used".
+   - In Supabase: `select email_verified_at from signups where email = '<you>';` is set.
+   - Vercel > Logs: `verify_email_sent` with `"status":200`. If you see
+     `verify_email_unconfigured`, the key isn't in Production; if `verify_email_failed` with
+     403/422, the domain isn't verified in Resend yet.
+6. **Retention.** After the next daily cron, Vercel > Logs shows `verify_token_retention` and
+   `unverified_signup_retention` with `"mode":"dry_run"` and a count.
+   **Signups from before this launch never got a link**, so they are unverified and older than
+   7 days: the first `delete` run would remove them. Count them first:
+   ```sql
+   select count(*) from public.signups
+   where email_verified_at is null and created_at < now() - interval '7 days';
+   ```
+   Either ask those people to confirm (each can use "send me a new link" on `/welcome`, or you
+   can POST their address to `/api/verify/resend`), or accept that the privacy policy now says
+   unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
+   (Production) and redeploy.
