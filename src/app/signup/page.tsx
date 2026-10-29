@@ -1,19 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
 import { signupPage } from "@/content/landing";
 import { chatCopy } from "@/content/signup";
 import { checkWorkEmail } from "@/lib/email";
+import { hanken } from "../fonts";
 import { ChatSignup } from "./chat-signup";
-
-// The chat's fallback for Söhne (see --font-chat in globals.css). Only this route loads it.
-const hanken = Hanken_Grotesk({
-  variable: "--font-hanken",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: `${signupPage.title} · ${site.name}`,

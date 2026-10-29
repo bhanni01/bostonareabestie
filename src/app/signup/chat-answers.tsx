@@ -10,7 +10,7 @@ import { signupPage } from "@/content/landing";
 import { agePresets, chatCopy } from "@/content/signup";
 import { LIMITS, SIGNUP_MESSAGES } from "@/lib/signup-schema";
 import { ageLabel, formatPhoneDigits, phoneDigitsFrom } from "@/lib/signup-chat";
-import { AlertCircle, ArrowUp, Check, Minus, Plus } from "./chat-icons";
+import { AlertCircle, ArrowUp, Check, Minus, Plus } from "@/components/icons";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
@@ -206,18 +206,18 @@ export function PhoneAnswer({
       focusOnMount={focusOnMount}
       onSend={onSend}
       before={
-        <label className="relative flex cursor-pointer items-start gap-2.5 rounded-2xl bg-bestie-paper p-3 text-[13px] leading-[1.45] text-bestie-ink shadow-lift has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-bestie-accent-strong">
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className="mt-px grid size-[22px] shrink-0 place-items-center rounded-[7px] border-2 border-bestie-ink-soft bg-bestie-paper text-transparent transition-colors peer-checked:border-bestie-accent-strong peer-checked:bg-bestie-accent-strong peer-checked:text-white motion-reduce:transition-none"
-          >
-            <Check size={14} />
+        <label className="relative flex cursor-pointer items-start gap-2.5 rounded-2xl bg-bestie-paper p-3 text-[13px] leading-[1.45] text-bestie-ink shadow-lift">
+          {/* A real, visible checkbox (styled), so every input method and test tool can tick it. */}
+          <span className="relative mt-px grid size-[22px] shrink-0 place-items-center">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className={`peer size-[22px] cursor-pointer appearance-none rounded-[7px] border-2 border-bestie-ink-soft bg-bestie-paper transition-colors checked:border-bestie-accent-strong checked:bg-bestie-accent-strong motion-reduce:transition-none ${focusRing}`}
+            />
+            <span aria-hidden="true" className="pointer-events-none absolute text-white opacity-0 peer-checked:opacity-100">
+              <Check size={14} />
+            </span>
           </span>
           <span>{signupPage.form.smsLabel(site.name)}</span>
         </label>

@@ -56,7 +56,7 @@ import {
 } from "@/lib/signup-schema";
 import { rememberVerifyEmail } from "@/lib/verify";
 import { AgeAnswer, Assent, ChoiceAnswer, MultiAnswer, PhoneAnswer, TextAnswer } from "./chat-answers";
-import { ArrowRight, ChevronLeft, Heart, Lock } from "./chat-icons";
+import { ArrowRight, ChevronLeft, Heart, Lock } from "@/components/icons";
 
 type Phase = "asking" | "submitting" | "done" | "failed";
 type Msg = { key: string; who: "bot" | "me"; text: string };
