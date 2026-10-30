@@ -3,12 +3,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { site } from "@/config/site";
 import { verifyEmailCopy as copy } from "@/content/email";
+import { emailKind } from "@/lib/email";
 import { logServer } from "@/lib/server/store";
 
 // Transactional email through Resend's REST API (plain fetch, no SDK).
 // https://resend.com/docs/api-reference/emails/send-email
 //
-// Logs carry the recipient's domain and Resend's HTTP status only. Never the address, the
+// Logs carry the kind of address (school, work, personal) and Resend's HTTP status only. Never the address, the
 // link or the token, and never Resend's error body (it can quote the address).
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -125,16 +126,16 @@ export async function sendVerificationEmail({ to, url }: { to: string; url: stri
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
     const reason = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
-    logServer("error", "verify_email_failed", { domain, reason });
+    logServer("error", "verify_email_failed", { kind: emailKind(domain), reason });
     return { sent: false, reason };
   }
 
   // Drain the body without reading it into the logs.
   await res.body?.cancel().catch(() => {});
   if (!res.ok) {
-    logServer("error", "verify_email_failed", { domain, status: res.status });
+    logServer("error", "verify_email_failed", { kind: emailKind(domain), status: res.status });
     return { sent: false, reason: "rejected" };
   }
-  logServer("info", "verify_email_sent", { domain, status: res.status });
+  logServer("info", "verify_email_sent", { kind: emailKind(domain), status: res.status });
   return { sent: true };
 }

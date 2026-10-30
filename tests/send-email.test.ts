@@ -58,7 +58,8 @@ describe("sendVerificationEmail", () => {
     expect(Object.keys(body).sort()).toEqual(["from", "html", "reply_to", "subject", "text", "to"]);
 
     expect(logs.text()).toContain("verify_email_sent");
-    expect(logs.text()).toContain("acme-corp.io");
+    expect(logs.text()).toContain('"kind":"work"');
+    expect(logs.text()).not.toContain("acme-corp.io");
     expectNothingSensitiveLogged();
   });
 
@@ -78,13 +79,14 @@ describe("sendVerificationEmail", () => {
     expect(verificationText(URL_)).toContain("confirm my email");
   });
 
-  it("logs status and domain only when Resend rejects the send", async () => {
+  it("logs status and email kind only when Resend rejects the send", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({ name: "validation_error", message: `Invalid to: ${TO}` }, { status: 422 }),
     );
     await expect(sendVerificationEmail({ to: TO, url: URL_ })).resolves.toEqual({ sent: false, reason: "rejected" });
     const line = logs.lines.find((l) => l.includes("verify_email_failed")) ?? "";
-    expect(JSON.parse(line)).toMatchObject({ domain: "acme-corp.io", status: 422 });
+    expect(JSON.parse(line)).toMatchObject({ kind: "work", status: 422 });
+    expect(line).not.toContain("acme-corp.io");
     expectNothingSensitiveLogged();
   });
 

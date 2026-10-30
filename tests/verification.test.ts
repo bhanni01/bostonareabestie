@@ -194,7 +194,8 @@ describe("issueVerification", () => {
     await expect(issueVerification(EMAIL)).resolves.toBe(status);
     expect(sendMock).not.toHaveBeenCalled();
     expect(logs.text()).toContain(`verify_skipped_${status}`);
-    expect(logs.text()).toContain("acme-corp.io");
+    expect(logs.text()).toContain('"kind":"work"');
+    expect(logs.text()).not.toContain("acme-corp.io");
     expect(logs.text()).not.toContain(EMAIL);
   });
 

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import { site } from "@/config/site";
+import { emailKind } from "@/lib/email";
 import { sendVerificationEmail } from "@/lib/server/email";
 import {
   getStore,
@@ -182,10 +183,11 @@ export type IssueOutcome = CreateVerificationStatus | "unsupported" | "store_err
  * the same 200 whatever happens here. Call it from `after()` so timing doesn't leak either.
  */
 export async function issueVerification(email: string): Promise<IssueOutcome> {
-  const domain = email.slice(email.indexOf("@") + 1);
+  // The kind (school, work, personal), never the domain: a one-person domain identifies someone.
+  const kind = emailKind(email.slice(email.indexOf("@") + 1));
   const store = getVerificationStore();
   if (!store) {
-    logServer("warn", "verify_store_unsupported", { domain });
+    logServer("warn", "verify_store_unsupported", { kind });
     return "unsupported";
   }
 
@@ -194,12 +196,12 @@ export async function issueVerification(email: string): Promise<IssueOutcome> {
   try {
     status = await store.createEmailVerification(email, tokenHash);
   } catch (err) {
-    logServer("error", "verify_create_failed", { domain, ...storeErrorFields(err) });
+    logServer("error", "verify_create_failed", { kind, ...storeErrorFields(err) });
     return "store_error";
   }
 
   if (status !== "created") {
-    logServer(status === "global_limited" ? "error" : "info", `verify_skipped_${status}`, { domain });
+    logServer(status === "global_limited" ? "error" : "info", `verify_skipped_${status}`, { kind });
     return status;
   }
 

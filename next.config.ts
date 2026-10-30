@@ -4,7 +4,8 @@ const isDev = process.env.NODE_ENV === "development";
 
 // No nonces: they force every page to render per request, which would throw away the
 // static shell that cacheComponents prerenders. 'unsafe-inline' for scripts covers Next's
-// inline bootstrap scripts and the FAQ JSON-LD. See
+// inline bootstrap scripts. (The FAQ's JSON-LD is type="application/ld+json", which browsers
+// don't run, so script-src doesn't apply to it.) See
 // node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md#without-nonces
 // Cloudflare Turnstile (the bot check on signup and resend) loads a script and an iframe from
 // challenges.cloudflare.com. Cloudflare documents exactly these two directives.

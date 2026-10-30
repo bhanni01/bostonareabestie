@@ -88,7 +88,6 @@ export async function POST(request: Request) {
   } catch (err) {
     const status = storeFailureStatus(err);
     logServer("error", "enroll_save_failed", {
-      domain: email.domain,
       kind: email.kind,
       ...storeErrorFields(err),
     });
@@ -98,10 +97,8 @@ export async function POST(request: Request) {
   }
 
   // Same response for new and existing emails: no enumeration.
-  logServer("info", created === false ? "lead_duplicate" : "enroll_saved", {
-    domain: email.domain,
-    kind: email.kind,
-  });
+  // The kind, not the domain: a one-person domain would identify someone.
+  logServer("info", created === false ? "lead_duplicate" : "enroll_saved", { kind: email.kind });
   return reply(200, { ok: true });
 }
 

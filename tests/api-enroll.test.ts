@@ -56,7 +56,8 @@ describe("POST /api/enroll", () => {
       userAgent: "vitest",
     });
     expectNoPii(text);
-    expect(logs.text()).toContain("acme-corp.io");
+    expect(logs.text()).toContain('"kind":"work"');
+    expect(logs.text()).not.toContain("acme-corp.io");
     expect(logs.text()).toContain('"kind":"work"');
   });
 
