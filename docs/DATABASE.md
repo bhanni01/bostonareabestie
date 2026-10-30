@@ -68,8 +68,9 @@ alter table public.signups enable row level security;
 This is the original table. A new project runs it, then the migrations in order:
 [`002_email_verification.sql`](migrations/002_email_verification.sql),
 [`003_chat_signup.sql`](migrations/003_chat_signup.sql) (see "Migration: chat signup answers"),
-[`005_gender_age.sql`](migrations/005_gender_age.sql) and
-[`006_life_stage.sql`](migrations/006_life_stage.sql) (see "Migration: life stage").
+[`005_gender_age.sql`](migrations/005_gender_age.sql),
+[`006_life_stage.sql`](migrations/006_life_stage.sql) (see "Migration: life stage") and
+[`007_security_fixes.sql`](migrations/007_security_fixes.sql) (see "Migration: security fixes").
 
 ### App validation vs. the CHECKs
 
@@ -179,6 +180,10 @@ day; Vercel may fire it any time within that hour). The route:
    `verify_token_retention` / `unverified_signup_retention` with `mode` and `count`. A missing
    function logs `<event>_failed` and doesn't fail the keepalive.
 
+5. Calls `purge_sms_consent_log` (migration 007): text-consent records older than 4 years. Dry
+   run unless `LEADS_RETENTION_MODE=delete`. Logs `consent_log_retention`, or
+   `consent_log_retention_failed` before 007 runs.
+
 Check runs in Vercel > Project > Cron Jobs (or Logs, filter `/api/cron/keepalive`).
 
 ## Deploy checklist (owner)
@@ -247,6 +252,10 @@ delete from public.signups where email = lower(trim('person@example.com'));
 delete from public.leads   where email = lower(trim('person@example.com'));
 delete from public.email_verifications
 where email = lower(trim('person@example.com'));
+-- Text-consent records (sms_consent_log) are kept 4 years on purpose, even after a
+-- deletion request: they prove consent under the texting rules. Delete them only if
+-- the person never consented, by phone number:
+-- delete from public.sms_consent_log where phone = '+16175550123';
 
 -- Or fix one field after confirming it's really them (reply from that inbox).
 update public.signups set first_name = 'New Name' where email = lower(trim('person@example.com'));
@@ -543,6 +552,42 @@ notify pgrst, 'reload schema';
    can POST their address to `/api/verify/resend`), or accept that the privacy policy now says
    unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
    (Production) and redeploy.
+
+## Migration: security fixes
+
+From the security review (2026-10-30). SQL:
+[`docs/migrations/007_security_fixes.sql`](migrations/007_security_fixes.sql). Run it **before**
+the deploy that calls `create_signup_verification`. The code also works before it runs: it logs
+`migration_007_missing` and keeps the old flow, so the order is forgiving, but run it first.
+
+| Change | Why |
+| --- | --- |
+| `email_verifications.submission jsonb`, `handle_hash text` | A new signup is not written to `signups` until its link is clicked. Each link row carries the answers it was made with, and the click copies exactly those into `signups` (a new row, or a full replace of that email's profile). Before this, someone who signed up first with another person's email had their own profile verified by that person's click. |
+| `create_signup_verification(email, token_hash, handle_hash, submission)` | Stores a new signup's link. Never reads `signups`. Answers `created`, `rate_limited` or `global_limited`. |
+| `reissue_signup_verification(old_hash, new_token_hash)` | "Send me a new link", found by the handle the browser kept (`/api/signup` returns it) or an expired link's token, never by email. One row: `status`, `email`. |
+| `consume_email_verification` (replaced) | Same answers as before. A link with a submission writes it into `signups`, logs text consent, clears its own and every other pending submission for that email. An older link stamps the existing row as before. |
+| `verification_cap(email)`, B and C | A new link expires that email's earlier unused links. Caps: 3 links per email per hour, 300 per hour in total. |
+| `sms_consent_log`, `purge_sms_consent_log` | Text consent kept 4 years apart from the profile (phone, consent wording version, time), as the privacy policy says. |
+| revokes, lowercase CHECKs | `leads` and `signups` lose Supabase's default `anon`/`authenticated` grants, so a dashboard RLS toggle can't expose them. Emails must be lowercase in all three tables. |
+
+The last three statements (`validate constraint`) run one by one after the commit. If one fails,
+a row has a mixed-case email: find it with
+`select email from public.signups where email <> lower(email);`, fix it, run that line again.
+
+Check it took:
+
+```sql
+select proname from pg_proc
+where proname in ('create_signup_verification','reissue_signup_verification',
+  'verification_cap','purge_sms_consent_log');
+select has_table_privilege('anon', 'public.signups', 'select') as anon_can_read;
+```
+
+Four rows, then `false`. Signups saved before 007 keep working: their links have no submission
+and verify the existing row, and "send me a new link" by email still reaches them.
+
+`.claude/ralph/security-fixes/sqlcheck.mjs` runs every migration on PGlite and checks all of
+this, including the attacker-first case (instructions at the top of the file).
 
 ## Migration: life stage
 
