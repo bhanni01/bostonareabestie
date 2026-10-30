@@ -6,9 +6,14 @@ const isDev = process.env.NODE_ENV === "development";
 // static shell that cacheComponents prerenders. 'unsafe-inline' for scripts covers Next's
 // inline bootstrap scripts and the FAQ JSON-LD. See
 // node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md#without-nonces
+// Cloudflare Turnstile (the bot check on signup and resend) loads a script and an iframe from
+// challenges.cloudflare.com. Cloudflare documents exactly these two directives.
+const turnstileOrigin = "https://challenges.cloudflare.com";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${turnstileOrigin}${isDev ? " 'unsafe-eval'" : ""}`,
+  `frame-src ${turnstileOrigin}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
