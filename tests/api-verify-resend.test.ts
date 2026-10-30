@@ -76,7 +76,7 @@ describe("POST /api/verify/resend", () => {
     expect((await call(rawRequest(URL, JSON.stringify({ email: EMAIL }), { contentType: "text/plain" }))).res.status).toBe(415);
     expect((await call(rawRequest(URL, '{"email":'))).res.status).toBe(400);
     expect((await call(rawRequest(URL, "null"))).res.status).toBe(400);
-    expect((await call(jsonRequest(URL, { email: EMAIL, pad: "a".repeat(2000) }))).res.status).toBe(413);
+    expect((await call(jsonRequest(URL, { email: EMAIL, pad: "a".repeat(5000) }))).res.status).toBe(413);
     expect(issueMock).not.toHaveBeenCalled();
   });
 

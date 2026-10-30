@@ -5,6 +5,7 @@ import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
 import { isJsonContentType, readJsonBody } from "@/lib/server/read-json";
 import { rateLimitKey, signupLimiter } from "@/lib/server/rate-limit";
 import { logServer, saveSignup, storeErrorFields, storeFailureStatus } from "@/lib/server/store";
+import { verifyTurnstile } from "@/lib/server/turnstile";
 import { issueVerification } from "@/lib/server/verification";
 import { validateSignup, type SignupErrors } from "@/lib/signup-schema";
 import { cleanText, truncate } from "@/lib/text";
@@ -20,6 +21,11 @@ import { cleanText, truncate } from "@/lib/text";
 // After a save (new or duplicate) we email a verification link from after(), so the
 // response is the same, and takes the same time, whether the address is new, already
 // signed up but unverified (fresh link, max 3/hour), or already verified (nothing sent).
+//
+// Bots: a Cloudflare Turnstile token (`turnstileToken`) is checked after every cheap check,
+// so honeypot, invalid and rate-limited requests never cost a call to Cloudflare. 403
+// bot_check only when Cloudflare rejects the token or it's missing; Cloudflare trouble and
+// config mistakes let the signup through (src/lib/server/turnstile.ts).
 
 // Larger than /api/enroll: 280-char answer, 140-char question, up to 20 interests,
 // emoji chips and up to 20 attribution values of 200 chars each.
@@ -30,6 +36,7 @@ type Reason =
   | "too_large"
   | "unsupported_media_type"
   | "rate_limited"
+  | "bot_check"
   | "unavailable"
   | "server_error";
 
@@ -74,6 +81,9 @@ export async function POST(request: Request) {
       "Retry-After": String(limit.retryAfterSeconds),
     });
   }
+
+  const bot = await verifyTurnstile((raw as Record<string, unknown>).turnstileToken, "signup");
+  if (!bot.ok) return reply(403, { ok: false, reason: "bot_check" });
 
   const { data } = result;
   const domain = data.email.slice(data.email.indexOf("@") + 1);
