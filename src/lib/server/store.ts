@@ -193,6 +193,9 @@ function signupRow(s: Signup) {
     saturday: s.saturday,
     // Chat answers (docs/migrations/003_chat_signup.sql).
     birth_date: s.birthDate,
+    // docs/migrations/005_gender_age.sql
+    gender: s.gender,
+    pronouns: s.pronouns,
     travel: s.travel,
     tenure: s.tenure,
     life_now: s.lifeNow,
@@ -319,6 +322,9 @@ export type FaceReview = {
   email: string;
   firstName: string | null;
   phone: string | null;
+  birthDate: string | null;
+  gender: string | null;
+  pronouns: string | null;
   reviewReason: ReviewReason | null;
   score: number | null;
   selfieAttempts: number;
@@ -329,7 +335,9 @@ export type FaceReview = {
 /** What a human decision did. "not_waiting": already decided, or no such check. */
 export type FaceDecision = "passed" | "failed" | "not_waiting";
 
-function parseFaceReview(v: unknown): Omit<FaceReview, "firstName" | "phone"> | null {
+type SignupContact = Pick<FaceReview, "firstName" | "phone" | "birthDate" | "gender" | "pronouns">;
+
+function parseFaceReview(v: unknown): Omit<FaceReview, keyof SignupContact> | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   const { id, email, review_reason: reason, score, selfie_attempts: attempts, photo_slots: slots } = o;
@@ -601,23 +609,29 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
       );
       const reviews = (Array.isArray(checks) ? checks : []).map(parseFaceReview);
       if (reviews.some((r) => r === null)) throw new StoreWriteError("supabase", 200, "unexpected_result");
-      const rows = reviews as Omit<FaceReview, "firstName" | "phone">[];
+      const rows = reviews as Omit<FaceReview, keyof SignupContact>[];
       if (rows.length === 0) return [];
 
       // Emails never contain double quotes or commas (EMAIL_PATTERN), so quoting is enough.
       const list = [...new Set(rows.map((r) => r.email))].map((e) => `"${e}"`).join(",");
-      const signups = await getJson(`signups?select=email,first_name,phone&email=in.(${encodeURIComponent(list)})`);
-      const byEmail = new Map<string, { firstName: string | null; phone: string | null }>();
+      // select=* so the page keeps working before migration 005 adds gender and pronouns.
+      const signups = await getJson(`signups?select=*&email=in.(${encodeURIComponent(list)})`);
+      const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+      const byEmail = new Map<string, SignupContact>();
       for (const s of Array.isArray(signups) ? signups : []) {
         if (!s || typeof s !== "object") continue;
-        const { email, first_name: firstName, phone } = s as Record<string, unknown>;
-        if (typeof email !== "string") continue;
-        byEmail.set(email, {
-          firstName: typeof firstName === "string" ? firstName : null,
-          phone: typeof phone === "string" ? phone : null,
+        const o = s as Record<string, unknown>;
+        if (typeof o.email !== "string") continue;
+        byEmail.set(o.email, {
+          firstName: text(o.first_name),
+          phone: text(o.phone),
+          birthDate: text(o.birth_date),
+          gender: text(o.gender),
+          pronouns: text(o.pronouns),
         });
       }
-      return rows.map((r) => ({ ...r, firstName: null, phone: null, ...byEmail.get(r.email) }));
+      const none: SignupContact = { firstName: null, phone: null, birthDate: null, gender: null, pronouns: null };
+      return rows.map((r) => ({ ...r, ...none, ...byEmail.get(r.email) }));
     },
 
     /**

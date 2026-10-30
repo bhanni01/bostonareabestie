@@ -5,9 +5,11 @@ import {
   availabilityOptions,
   chatCopy,
   frequencyOptions,
+  genderOptions,
   hangSizeOptions,
   lifeNowOptions,
   plannerOptions,
+  pronounOptions,
   socialBatteryOptions,
   tenureOptions,
   travelOptions,
@@ -18,11 +20,13 @@ import {
   type Availability,
   type BestieType,
   type Frequency,
+  type Gender,
   type HangSize,
   type LifeNow,
   type Meet,
   type Neighborhood,
   type Planner,
+  type Pronouns,
   type SignupField,
   type SocialBattery,
   type Tenure,
@@ -33,6 +37,8 @@ export const STEP_IDS = [
   "email",
   "firstName",
   "birthday",
+  "gender",
+  "pronouns",
   "neighborhood",
   "travel",
   "tenure",
@@ -57,6 +63,8 @@ const CHAPTER = {
   email: "you",
   firstName: "you",
   birthday: "you",
+  gender: "you",
+  pronouns: "you",
   neighborhood: "spot",
   travel: "spot",
   tenure: "spot",
@@ -92,6 +100,8 @@ export type Answers = {
   firstName?: string;
   /** Up to 8 digits, MMDDYYYY, as typed. */
   birthDigits?: string;
+  gender?: Gender;
+  pronouns?: Pronouns;
   neighborhood?: Neighborhood;
   travel?: Travel;
   tenure?: Tenure;
@@ -198,6 +208,12 @@ export function botLines(step: StepId, a: Answers, first: boolean): string[] {
     case "birthday":
       lines = l.birthday(name);
       break;
+    case "gender":
+      lines = l.gender;
+      break;
+    case "pronouns":
+      lines = l.pronouns;
+      break;
     case "neighborhood":
       lines = l.neighborhood;
       break;
@@ -269,6 +285,10 @@ export function answerSummary(step: StepId, a: Answers): string {
       return a.firstName ?? "";
     case "birthday":
       return birthdayWords(a.birthDigits ?? "");
+    case "gender":
+      return labelOf(genderOptions, a.gender);
+    case "pronouns":
+      return labelOf(pronounOptions, a.pronouns);
     case "neighborhood":
       return a.neighborhood ?? "";
     case "travel":
@@ -315,6 +335,8 @@ export function toPayload(a: Answers): Record<string, unknown> {
     firstName: a.firstName ?? "",
     phone: a.phoneDigits ?? "",
     birthDate: birthDigitsToIso(a.birthDigits ?? "") ?? "",
+    gender: a.gender ?? "",
+    pronouns: a.pronouns ?? "",
     meet: a.meet ?? "",
     neighborhood: a.neighborhood ?? "",
     travel: a.travel ?? "",
@@ -340,6 +362,8 @@ const FIELD_STEP = {
   firstName: "firstName",
   birthDate: "birthday",
   ageConfirmed: "birthday",
+  gender: "gender",
+  pronouns: "pronouns",
   neighborhood: "neighborhood",
   travel: "travel",
   tenure: "tenure",

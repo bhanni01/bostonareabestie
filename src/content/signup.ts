@@ -4,6 +4,23 @@
 
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
+/** Matches the "who do you want to meet" values (women / men / nonbinary), so intros can be mutual. */
+export const genderOptions = [
+  { value: "woman", label: "woman" },
+  { value: "man", label: "man" },
+  { value: "nonbinary", label: "nonbinary" },
+] as const;
+
+/** How bestie refers to them in intros. */
+export const pronounOptions = [
+  { value: "she_her", label: "she/her" },
+  { value: "he_him", label: "he/him" },
+  { value: "they_them", label: "they/them" },
+  { value: "she_they", label: "she/they" },
+  { value: "he_they", label: "he/they" },
+  { value: "name_only", label: "just use my name" },
+] as const;
+
 export const travelOptions = [
   { value: "neighborhood", label: "my neighborhood only" },
   { value: "transit", label: "anywhere on the T" },
@@ -147,6 +164,8 @@ export const chatCopy = {
       `nice to meet you, ${name}`,
       "when's your birthday? only your age shows, never the date",
     ],
+    gender: ["how do you identify? it helps us make intros mutual"],
+    pronouns: ["and what pronouns should i use when i introduce you?"],
     neighborhood: ["and where do you live?"],
     travel: (neighborhood: string) => [
       neighborhood === "not in boston yet" ? "no stress, i'll hold your spot" : `${neighborhood}, nice`,
@@ -205,6 +224,8 @@ export const chatCopy = {
   },
 
   groups: {
+    gender: "gender",
+    pronouns: "pronouns",
     neighborhood: "neighborhoods",
     travel: "how far you'd go",
     tenure: "time in boston",

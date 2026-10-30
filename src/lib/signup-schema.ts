@@ -5,9 +5,11 @@ import { bestieTypes, emailFormCopy, neighborhoods } from "@/content/landing";
 import {
   availabilityOptions,
   frequencyOptions,
+  genderOptions,
   hangSizeOptions,
   lifeNowOptions,
   plannerOptions,
+  pronounOptions,
   socialBatteryOptions,
   tenureOptions,
   travelOptions,
@@ -26,6 +28,8 @@ type Option = { readonly value: string; readonly label: string };
 type ValueOf<T extends readonly Option[]> = T[number]["value"];
 
 export type Meet = ValueOf<typeof MEET_OPTIONS>;
+export type Gender = ValueOf<typeof genderOptions>;
+export type Pronouns = ValueOf<typeof pronounOptions>;
 export type Travel = ValueOf<typeof travelOptions>;
 export type Tenure = ValueOf<typeof tenureOptions>;
 export type LifeNow = ValueOf<typeof lifeNowOptions>;
@@ -60,6 +64,8 @@ export type SignupData = {
   email: string;
   phone: string; // E.164, e.g. +16175550123
   birthDate: string; // YYYY-MM-DD
+  gender: Gender;
+  pronouns: Pronouns;
   meet: Meet;
   neighborhood: Neighborhood;
   travel: Travel;
@@ -95,6 +101,8 @@ export const SIGNUP_FIELDS: readonly SignupField[] = [
   "firstName",
   "birthDate",
   "ageConfirmed",
+  "gender",
+  "pronouns",
   "neighborhood",
   "travel",
   "tenure",
@@ -326,6 +334,11 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
   const neighborhood = str(body.neighborhood);
   if (!isNeighborhood(neighborhood)) errors.neighborhood = "pick your neighborhood";
 
+  const gender = oneOf(genderOptions, body.gender);
+  if (!gender) errors.gender = SIGNUP_MESSAGES.pickOne;
+  const pronouns = oneOf(pronounOptions, body.pronouns);
+  if (!pronouns) errors.pronouns = SIGNUP_MESSAGES.pickOne;
+
   const travel = oneOf(travelOptions, body.travel);
   if (!travel) errors.travel = SIGNUP_MESSAGES.pickOne;
   const tenure = oneOf(tenureOptions, body.tenure);
@@ -393,6 +406,8 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
     !emailCheck.ok ||
     !phone ||
     !birth.ok ||
+    !gender ||
+    !pronouns ||
     !isMeet(meet) ||
     !isNeighborhood(neighborhood) ||
     !travel ||
@@ -415,6 +430,8 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
     email: emailCheck.email,
     phone,
     birthDate: birth.value,
+    gender,
+    pronouns,
     meet,
     neighborhood,
     travel,

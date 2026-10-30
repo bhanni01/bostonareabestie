@@ -294,6 +294,7 @@ const privacy: LegalDoc = {
             "Mobile phone number: used to text you introductions and account messages.",
             "First name: shown to members you are introduced to.",
             "Birthday: used to confirm you are 18 or older and to work out your age for matching. Members you are introduced to may see your age, never your birth date.",
+            "Gender and pronouns: used to make introductions mutual (we only introduce you to people who chose to meet your gender, and you only meet the genders you chose) and to refer to you correctly in your intro. Members you are introduced to see your pronouns.",
             "Neighborhood and how far you would travel: used to suggest friends near you.",
             "Friend preferences: who you would like to meet and the age range you would like them to be, the kinds of friends you are looking for, your interests (including any you type in), how long you have lived in Boston, whether you prefer one-on-one or group plans, your social energy, when you are usually free, how often you would like to meet, whether you tend to make the plans, and your optional answer about your perfect Saturday.",
             "Life updates (optional): if you choose to tell us, things like a new job, a new baby or being recently single, used only to suggest friends in a similar season of life.",

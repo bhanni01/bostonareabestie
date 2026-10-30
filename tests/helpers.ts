@@ -7,6 +7,8 @@ import { vi } from "vitest";
  */
 export const chatAnswers = () => ({
   birthDate: "1996-04-12",
+  gender: "woman",
+  pronouns: "she_her",
   travel: "transit",
   tenure: "2_to_5",
   lifeNow: ["new_job"],

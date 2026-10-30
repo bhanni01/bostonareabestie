@@ -553,6 +553,18 @@ notify pgrst, 'reload schema';
    unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
    (Production) and redeploy.
 
+## Migration: gender, pronouns and age
+
+The chat asks "how do you identify?" (`woman`, `man`, `nonbinary`, matching the `meet` values so
+intros can be mutual) and "what pronouns should i use?" right after the birthday. SQL:
+[`docs/migrations/005_gender_age.sql`](migrations/005_gender_age.sql). Run it **before** the
+deploy that asks these questions, or signups fail with `PGRST204`.
+
+Age isn't stored, because a stored number goes stale on every birthday. The view
+`signups_with_age` (Table Editor, next to the tables) adds an `age` column worked out from
+`birth_date` in Boston's date each time you open it. Rows from before migration 003 have no
+birthday, so their age is empty.
+
 ## Migration: chat signup answers
 
 `/signup` is a text-thread chat (`src/app/signup/chat-signup.tsx`) that asks more than the old

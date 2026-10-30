@@ -13,10 +13,12 @@ import {
   availabilityOptions,
   chatCopy,
   frequencyOptions,
+  genderOptions,
   hangSizeOptions,
   interestOptions,
   lifeNowOptions,
   plannerOptions,
+  pronounOptions,
   saturdayOptions,
   socialBatteryOptions,
   tenureOptions,
@@ -458,6 +460,14 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
             focusOnMount={focus}
             onSend={(d) => advance({ birthDigits: d })}
           />
+        );
+      case "gender":
+        return (
+          <ChoiceAnswer key={step} options={genderOptions} groupLabel={g.gender} focusOnMount={focus} onPick={(v) => advance({ gender: v })} />
+        );
+      case "pronouns":
+        return (
+          <ChoiceAnswer key={step} options={pronounOptions} groupLabel={g.pronouns} focusOnMount={focus} onPick={(v) => advance({ pronouns: v })} />
         );
       case "neighborhood":
         return (

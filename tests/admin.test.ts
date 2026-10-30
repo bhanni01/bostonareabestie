@@ -87,7 +87,7 @@ describe("GET /admin", () => {
           },
         ]);
       }
-      return Response.json([{ email: "sam@acme.io", first_name: "<b>Sam</b>", phone: "+16175550100" }]);
+      return Response.json([{ email: "sam@acme.io", first_name: "<b>Sam</b>", phone: "+16175550100", birth_date: "2000-01-15", gender: "man", pronouns: "he_they" }]);
     });
     const res = await page.GET(get("http://localhost/admin"));
     expect(res.status).toBe(200);
@@ -99,6 +99,7 @@ describe("GET /admin", () => {
     expect(html).toContain("name=photo-2.jpg");
     expect(html).toContain("name=selfie-2-left.jpg");
     expect(html).toContain("match score 0.41");
+    expect(html).toMatch(/\d{2}, man, he\/they/);
     expect(String(fetchMock.mock.calls[1][0])).toContain(encodeURIComponent('("sam@acme.io")'));
   });
 

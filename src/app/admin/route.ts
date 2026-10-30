@@ -1,5 +1,7 @@
 import { adminPage, isAdminResult } from "@/content/admin";
+import { pronounOptions } from "@/content/signup";
 import { CHALLENGE_STEPS } from "@/lib/face-check";
+import { checkBirthDate } from "@/lib/signup-schema";
 import { adminChallenge, checkAdminAuth } from "@/lib/server/admin-auth";
 import { methodNotAllowed } from "@/lib/server/http";
 import { getSupabaseStore, logServer, storeErrorFields, type FaceReview } from "@/lib/server/store";
@@ -26,7 +28,11 @@ function card(r: FaceReview): string {
       : `<div class="row">${CHALLENGE_STEPS.map((step) =>
           img(r.id, `selfie-${r.selfieAttempts}-${step}.jpg`, `selfie ${step}`),
         ).join("")}</div>`;
-  const who = [r.firstName, r.email, r.phone].filter(Boolean).map((s) => esc(String(s)));
+  const birth = r.birthDate ? checkBirthDate(r.birthDate) : null;
+  const age = birth?.ok && birth.age !== undefined ? `${birth.age}` : null;
+  const pronouns = pronounOptions.find((o) => o.value === r.pronouns)?.label ?? null;
+  const about = [age, r.gender, pronouns].filter(Boolean).join(", ");
+  const who = [r.firstName, about, r.email, r.phone].filter(Boolean).map((s) => esc(String(s)));
   const reason = r.reviewReason ? adminPage.reasons[r.reviewReason] : "";
   return `<article>
   <h2>${who.join(" · ")}</h2>

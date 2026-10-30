@@ -32,6 +32,8 @@ const signup: Signup = {
   bestieTypes: ["coffee & brunch ☕"],
   saturday: "",
   birthDate: "1996-04-12",
+  gender: "woman",
+  pronouns: "she_her",
   travel: "transit",
   tenure: "2_to_5",
   lifeNow: ["new_job"],

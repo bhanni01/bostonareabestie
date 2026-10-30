@@ -28,6 +28,8 @@ const full = (): Answers => ({
   email: "sam@acme.io",
   firstName: "sam",
   birthDigits: "04121996",
+  gender: "man",
+  pronouns: "he_they",
   neighborhood: "cambridge",
   travel: "transit",
   tenure: "2_to_5",
@@ -209,6 +211,8 @@ describe("answerSummary", () => {
 
   it.each([
     ["birthday", "apr 12, 1996"],
+    ["gender", "man"],
+    ["pronouns", "he/they"],
     ["travel", "anywhere on the T"],
     ["tenure", "2–5 years"],
     ["lifeNow", "new job"],
@@ -242,6 +246,8 @@ describe("toPayload", () => {
       email: "sam@acme.io",
       phone: "+16175550123",
       birthDate: "1996-04-12",
+      gender: "man",
+      pronouns: "he_they",
       ageConfirmed: true,
       smsConsent: true,
       interests: ["red sox", "live music", "pickleball"],
