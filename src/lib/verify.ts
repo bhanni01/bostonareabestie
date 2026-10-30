@@ -8,6 +8,9 @@ export const VERIFY_TTL_MINUTES = 30;
 /** Links per email per rolling hour. public.create_email_verification hardcodes it too. */
 export const VERIFY_MAX_PER_HOUR = 3;
 
+/** Links per rolling hour across every email (email-bombing cap). Hardcoded in migration 007 too. */
+export const VERIFY_GLOBAL_MAX_PER_HOUR = 300;
+
 /** 32 random bytes in base64url without padding is exactly 43 characters. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 

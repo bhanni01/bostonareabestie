@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { signupPage } from "@/content/landing";
 import type { SignupData } from "@/lib/signup-schema";
 import { isVerifyStatus, type VerifyStatus } from "@/lib/verify";
 
@@ -211,6 +212,29 @@ function signupRow(s: Signup) {
 }
 
 /**
+ * The answers a verify link carries until it is clicked (docs/migrations/007_security_fixes.sql).
+ * Same snake_case keys as the signups row. No email or created_at: the SQL takes those from the
+ * link row and keeps the first created_at.
+ */
+export function signupSubmission(s: Signup): Record<string, unknown> {
+  const { email: _email, created_at: _created, ...row } = signupRow(s);
+  void _email;
+  void _created;
+  return { ...row, sms_consent_version: signupPage.form.smsConsentVersion };
+}
+
+/**
+ * True when Supabase says a function or column doesn't exist: the owner hasn't run a migration
+ * yet. PGRST202 unknown function, PGRST204 unknown column, 42883 undefined function.
+ */
+export function isMissingSchema(err: unknown): boolean {
+  return (
+    err instanceof StoreWriteError &&
+    (err.providerCode === "PGRST202" || err.providerCode === "PGRST204" || err.providerCode === "42883")
+  );
+}
+
+/**
  * The project URL is often pasted from the dashboard with a path, e.g.
  * "https://abc.supabase.co/rest/v1/". Keep only the origin so we never request
  * /rest/v1/rest/v1/... (PostgREST answers that with 404 PGRST125).
@@ -247,11 +271,41 @@ export type RetentionResult = { mode: "dry_run" | "delete"; count: number };
  * What public.create_email_verification reports. Only "created" means a link should be
  * sent; the others are silent no-ops so the API never reveals who signed up.
  */
-export const CREATE_VERIFICATION_STATUSES = ["created", "rate_limited", "already_verified", "no_signup"] as const;
+export const CREATE_VERIFICATION_STATUSES = [
+  "created",
+  "rate_limited",
+  "global_limited",
+  "already_verified",
+  "no_signup",
+] as const;
 export type CreateVerificationStatus = (typeof CREATE_VERIFICATION_STATUSES)[number];
 
 function isCreateVerificationStatus(v: unknown): v is CreateVerificationStatus {
   return typeof v === "string" && (CREATE_VERIFICATION_STATUSES as readonly string[]).includes(v);
+}
+
+/** What public.create_signup_verification reports. It never reads signups. */
+export const CREATE_SIGNUP_STATUSES = ["created", "rate_limited", "global_limited"] as const;
+export type CreateSignupStatus = (typeof CREATE_SIGNUP_STATUSES)[number];
+
+function isCreateSignupStatus(v: unknown): v is CreateSignupStatus {
+  return typeof v === "string" && (CREATE_SIGNUP_STATUSES as readonly string[]).includes(v);
+}
+
+/** What public.reissue_signup_verification reports. `email` is set only when created. */
+export type ReissueResult =
+  | { status: "created"; email: string }
+  | { status: "rate_limited" | "global_limited" | "not_found"; email: null };
+
+function parseReissue(v: unknown): ReissueResult | null {
+  const row: unknown = Array.isArray(v) ? v[0] : v;
+  if (!row || typeof row !== "object") return null;
+  const { status, email } = row as Record<string, unknown>;
+  if (status === "created" && typeof email === "string" && email) return { status, email };
+  if (status === "rate_limited" || status === "global_limited" || status === "not_found") {
+    return { status, email: null };
+  }
+  return null;
 }
 
 function supabaseStore(baseUrl: string, serviceKey: string) {
@@ -352,9 +406,43 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
     },
 
     /**
+     * Calls public.create_signup_verification (migration 007): stores the link with the answers
+     * it will confirm, under the per-email and global caps. Not retried (it inserts).
+     */
+    async createSignupVerification(
+      email: string,
+      tokenHash: string,
+      handleHash: string,
+      submission: Record<string, unknown>,
+    ): Promise<CreateSignupStatus> {
+      const body = await rpc(
+        "create_signup_verification",
+        { p_email: email, p_token_hash: tokenHash, p_handle_hash: handleHash, p_submission: submission },
+        false,
+      );
+      if (isCreateSignupStatus(body)) return body;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /**
+     * Calls public.reissue_signup_verification (migration 007): a new link for the submission
+     * behind a handle hash or an earlier link's token hash. Never by email. Not retried.
+     */
+    async reissueSignupVerification(oldHash: string, newTokenHash: string): Promise<ReissueResult> {
+      const body = await rpc(
+        "reissue_signup_verification",
+        { p_old_hash: oldHash, p_new_token_hash: newTokenHash },
+        false,
+      );
+      const result = parseReissue(body);
+      if (result) return result;
+      throw new StoreWriteError("supabase", 200, "unexpected_result");
+    },
+
+    /**
      * Calls public.consume_email_verification: one UPDATE marks the link used only if it is
-     * unused and unexpired, then stamps signups.email_verified_at. Never retried, since a
-     * second call would answer "used".
+     * unused and unexpired. A link that carries answers (007) writes them into signups; an
+     * older link stamps the existing row. Never retried, since a second call would answer "used".
      */
     async consumeEmailVerification(tokenHash: string): Promise<VerifyStatus> {
       const body = await rpc("consume_email_verification", { p_token_hash: tokenHash }, false);

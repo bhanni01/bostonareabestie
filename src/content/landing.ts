@@ -153,6 +153,8 @@ export const signupPage = {
     saturdayLabel: "how do you spend a saturday?",
     saturdayPlaceholder: "farmers market in copley, then a long walk on the esplanade…",
     ageLabel: "i'm 18 or older",
+    /** Bump when smsLabel's wording changes. Logged with each consent (sms_consent_log). */
+    smsConsentVersion: "2026-10-30",
     smsLabel: (brand: string) =>
       `text me intros and account messages from ${brand}. message frequency varies; msg & data rates may apply. reply STOP to opt out, HELP for help.`,
     assentBefore: "by tapping “find my bestie” you agree to our",
