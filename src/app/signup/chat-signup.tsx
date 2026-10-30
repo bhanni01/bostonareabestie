@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useTurnstile } from "@/components/turnstile/use-turnstile";
 import { useHydrated } from "@/components/verify/use-hydrated";
 import { site } from "@/config/site";
 import { bestieTypes, emailFormCopy, neighborhoods, signupPage } from "@/content/landing";
@@ -213,6 +214,7 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
   const noticeId = useRef(0);
   const submittingRef = useRef(false);
   const honeypotRef = useRef<HTMLInputElement>(null);
+  const { containerRef: turnstileRef, getToken: getTurnstileToken } = useTurnstile("signup");
   const threadRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
 
@@ -339,10 +341,13 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
     const errs = signupPage.form.errors;
 
     try {
+      // A fresh bot-check token for every attempt (they last 300 s and work once). null is fine:
+      // it's left out of the body and the server decides.
+      const turnstileToken = (await getTurnstileToken()) ?? undefined;
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...local.data, [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "" }),
+        body: JSON.stringify({ ...local.data, [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "", turnstileToken }),
       });
 
       if (res.ok) {
@@ -364,6 +369,7 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
       if (errors && Object.keys(errors).length > 0) reopen(errors);
       else if (res.status === 429) fail(errs.rateLimited(retryAfterSeconds(res.headers.get("Retry-After"))));
       else if (res.status === 413) fail(errs.tooLarge);
+      else if (res.status === 403) fail(errs.botCheck);
       else if (res.status === 503) fail(errs.unavailable);
       else fail(errs.server);
     } catch {
@@ -731,6 +737,8 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
       </div>
 
       <div className="relative z-10 flex flex-col gap-2.5 border-t border-bestie-ink/10 bg-bestie-paper/85 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
+        {/* Turnstile: invisible unless Cloudflare needs a click, then it shows here, by the reply bar. */}
+        <div ref={turnstileRef} className="empty:hidden" />
         {composer()}
       </div>
 

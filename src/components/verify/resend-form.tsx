@@ -6,6 +6,7 @@ import { checkEmail } from "@/lib/email";
 import { HONEYPOT_FIELD } from "@/lib/honeypot";
 import { retryAfterSeconds } from "@/lib/retry-after";
 import { readVerifyEmail } from "@/lib/verify";
+import { useTurnstile } from "@/components/turnstile/use-turnstile";
 import { useHydrated } from "./use-hydrated";
 
 const noopSubscribe = () => () => {};
@@ -31,6 +32,7 @@ export function ResendForm() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const busyRef = useRef(false);
   const honeypotRef = useRef<HTMLInputElement>(null);
+  const { containerRef: turnstileRef, getToken: getTurnstileToken } = useTurnstile("resend");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
@@ -51,10 +53,12 @@ export function ResendForm() {
     setStatus({ kind: "sending" });
 
     try {
+      // Fresh bot-check token per attempt; null is left out and the server decides.
+      const turnstileToken = (await getTurnstileToken()) ?? undefined;
       const res = await fetch("/api/verify/resend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: check.email, [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "" }),
+        body: JSON.stringify({ email: check.email, [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "", turnstileToken }),
       });
       if (res.ok) {
         setStatus({ kind: "sent" });
@@ -70,7 +74,9 @@ export function ResendForm() {
         message:
           res.status === 429
             ? copy.errors.rateLimited(retryAfterSeconds(res.headers.get("Retry-After")))
-            : copy.errors.server,
+            : res.status === 403
+              ? copy.errors.botCheck
+              : copy.errors.server,
       });
     } catch {
       setStatus({ kind: "error", message: copy.errors.network });
@@ -129,6 +135,9 @@ export function ResendForm() {
         defaultValue=""
         className="pointer-events-none absolute -left-[9999px] h-px w-px opacity-0"
       />
+
+      {/* Turnstile: invisible unless Cloudflare needs a click. */}
+      <div ref={turnstileRef} className="empty:hidden" />
 
       <button
         type="submit"

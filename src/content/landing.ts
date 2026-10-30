@@ -174,6 +174,8 @@ export const signupPage = {
       network: "we couldn't reach the server. check your connection and try again.",
       tooLarge: "that's a lot of words. trim your saturday answer and try again.",
       check: "something in the form needs a look. check it and try again.",
+      // 403 from the Turnstile bot check (src/lib/server/turnstile.ts).
+      botCheck: "we couldn't confirm you're human. turn off blockers for this site, or try another browser, then try again.",
     },
   },
 } as const;
@@ -213,6 +215,7 @@ export const resendCopy = {
         : `that's a lot of resends. give it ${seconds} seconds, then try again.`,
     network: "we couldn't reach the server. check your connection and try again.",
     server: "something broke on our end. try again in a minute.",
+    botCheck: "we couldn't confirm you're human. turn off blockers for this site, or try another browser.",
   },
 } as const;
 
