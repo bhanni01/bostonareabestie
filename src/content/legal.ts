@@ -290,6 +290,7 @@ const privacy: LegalDoc = {
         "Information collected automatically:",
         {
           list: [
+            "Bot check: when you send the sign-up form or ask for a new confirmation link, Cloudflare Turnstile checks signals from your browser and device to tell people from bots. Cloudflare says Turnstile does not read what you type into the form. We only receive a pass or fail. See Cloudflare's Turnstile Privacy Addendum at https://www.cloudflare.com/turnstile-privacy-policy/.",
             "Campaign information: if you arrive from an ad or a tracked link, the campaign parameters in the address (utm_source, utm_medium, utm_campaign, utm_content, utm_term) and ad click identifiers (gclid, gbraid, wbraid, fbclid, ttclid, sccid). These are kept in your browser's local storage and sent to us when you submit your email and when you sign up, so we can tell which campaigns bring people in.",
             "The page that referred you to us, and your browser's user-agent string (browser and device type).",
             `IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load, and the sign-up page address contains your email. The confirmation page address contains your one-time link code, which stops working once used or after ${VERIFY_TTL_MINUTES} minutes.`,
@@ -321,7 +322,7 @@ const privacy: LegalDoc = {
         {
           list: [
             "Members you are introduced to see your first name, your age (never your birth date), your intro question if you wrote one, and the other profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
-            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you) and our text-message provider. They may only use it to provide services to us.",
+            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you), Cloudflare (Turnstile, the bot check on our sign-up and new-link forms) and our text-message provider. They may only use it to provide services to us.",
             "Authorities or others when we believe in good faith it is required by law, or needed to protect someone's safety or our rights.",
             "A buyer or successor if we are involved in a merger, acquisition or sale of assets, subject to this policy.",
           ],
@@ -418,6 +419,7 @@ const cookies: LegalDoc = {
             "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you submit your email or the sign-up form.",
             "Sign-up hand-off (page address, essential): your email and campaign parameters are carried from the landing page to the sign-up page in the page address so you do not have to type them again.",
             "Resend button (session storage, essential): after you sign up, we keep your email under the key \"bestie_verify_email\" in your browser's session storage so the \"send me a new link\" button knows where to send it. It is never put in a page address, and your browser deletes it when you close the tab.",
+            "Bot check (Cloudflare Turnstile, essential): the sign-up and new-link forms load Cloudflare's Turnstile script and a small frame from challenges.cloudflare.com. When we tested it, it set no cookies and stored nothing on our site. Inside its own frame, on Cloudflare's domain, it keeps one local storage entry named \"cf.turnstile.u\". See Cloudflare's Turnstile Privacy Addendum at https://www.cloudflare.com/turnstile-privacy-policy/.",
           ],
         },
         "We do not currently set any advertising or analytics cookies, and we do not load third-party ad pixels or analytics scripts. If we add any in the future, we will update this policy first and, where the law requires, ask for your consent.",
@@ -427,7 +429,7 @@ const cookies: LegalDoc = {
       id: "choices",
       heading: "3. your choices",
       blocks: [
-        "You can block or delete cookies and local storage in your browser settings. Sign-up still works without the campaign storage; we just will not know which campaign brought you to us.",
+        "You can block or delete cookies and local storage in your browser settings. Sign-up still works without the campaign storage; we just will not know which campaign brought you to us. If you block Cloudflare's bot check, the sign-up and new-link forms may not go through.",
       ],
     },
     {
