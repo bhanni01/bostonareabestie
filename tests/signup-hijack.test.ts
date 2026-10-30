@@ -55,7 +55,7 @@ async function post(route: { POST: (r: Request) => Promise<Response> }, url: str
   return { status: res.status, json };
 }
 
-const tokenOf = (url: string) => new URL(url).searchParams.get("token") ?? "";
+const tokenOf = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get("token") ?? "";
 
 describe("signup hijack", () => {
   it("an attacker who signs up first can't get their profile verified by the owner", async () => {

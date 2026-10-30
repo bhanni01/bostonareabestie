@@ -1,6 +1,6 @@
 // GET /verify must never consume a token: mail scanners prefetch every link in an email.
-// Renders the server side of the page (the page and its Suspense child) with every store
-// and network path spied on, and checks the token never leaves the URL.
+// Renders the server side of the page with every store and network path spied on. The page
+// is static: the token is in the URL fragment, which never reaches the server.
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,9 +13,6 @@ vi.mock("@/lib/server/verification", () => ({
 const page = await import("@/app/verify/page");
 const { VerifyPanel } = await import("@/components/verify/verify-panel");
 const verification = await import("@/lib/server/verification");
-const { generateToken } = await vi.importActual<typeof import("@/lib/server/verification")>(
-  "@/lib/server/verification",
-);
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -45,35 +42,15 @@ async function render(node: ReactNode, out: ReactElement[] = []): Promise<ReactE
   return out;
 }
 
-async function renderWith(params: Record<string, string | string[] | undefined>) {
-  const tree = page.default({ searchParams: Promise.resolve(params) });
-  return render(tree);
-}
-
 describe("GET /verify", () => {
-  it("renders a button for a well-formed token without touching the store or network", async () => {
-    const { token } = generateToken();
-    const els = await renderWith({ token });
+  it("is static: takes no request data, passes nothing to the panel, never touches the store or network", async () => {
+    // No searchParams prop: the token lives in the URL fragment and is read in the browser.
+    expect(page.default.length).toBe(0);
+    const els = await render(page.default());
     const panel = els.find((e) => e.type === VerifyPanel);
-    expect(panel?.props).toEqual({ hasToken: true });
-    // The token is not passed anywhere in the server tree (so not in HTML or RSC payload).
-    const strings: string[] = [];
-    for (const e of els) {
-      for (const [k, v] of Object.entries(e.props as AnyProps)) {
-        if (k === "searchParams") continue; // the request itself, only awaited server side
-        if (typeof v === "string") strings.push(v);
-        if (typeof v === "boolean" || typeof v === "number") strings.push(String(v));
-      }
-    }
-    expect(strings.join("\n")).not.toContain(token);
+    expect(panel?.props).toEqual({});
     expect(verification.getVerificationStore).not.toHaveBeenCalled();
     expect(verification.hashToken).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it.each([{}, { token: "short" }, { token: ["a", "b"] }])("hasToken=false for %j", async (params) => {
-    const els = await renderWith(params);
-    expect(els.find((e) => e.type === VerifyPanel)?.props).toEqual({ hasToken: false });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

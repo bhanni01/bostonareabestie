@@ -59,6 +59,8 @@ const nextConfig: NextConfig = {
       // The verify link carries a one-time token in its query string. no-referrer keeps it out
       // of Referer headers to anything the page loads or links to. Later entries win in Next.
       { source: "/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // An old or no-JavaScript /signup?email= link: never send the full address to another site.
+      { source: "/signup", headers: [{ key: "Referrer-Policy", value: "same-origin" }] },
     ];
   },
 };

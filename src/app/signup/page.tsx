@@ -6,7 +6,7 @@ import { signupPage } from "@/content/landing";
 import { chatCopy } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
 import { hanken } from "../fonts";
-import { ChatSignup } from "./chat-signup";
+import { SignupEntry } from "./signup-entry";
 
 export const metadata: Metadata = {
   title: `${signupPage.title} · ${site.name}`,
@@ -51,11 +51,15 @@ export default function SignupPage({ searchParams }: { searchParams: SearchParam
   );
 }
 
+/**
+ * `?email=` only arrives from old links and the landing form's no-JavaScript fallback; the
+ * normal path hands the email over in sessionStorage (SignupEntry).
+ */
 async function ChatWithEmail({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).email;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const check = checkEmail(value ?? "");
-  return <ChatSignup initialEmail={check.ok ? check.email : ""} />;
+  return <SignupEntry serverEmail={check.ok ? check.email : ""} fallback={<ChatSkeleton />} />;
 }
 
 function ChatSkeleton() {

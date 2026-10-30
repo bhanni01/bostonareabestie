@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { verifyPage as copy } from "@/content/landing";
-import { isTokenShape, isVerifyStatus, type VerifyStatus } from "@/lib/verify";
+import { tokenFromLocation } from "@/lib/link-handoff";
+import { isVerifyStatus, type VerifyStatus } from "@/lib/verify";
 import { ResendForm } from "./resend-form";
 import { useHydrated } from "./use-hydrated";
 
@@ -24,7 +25,17 @@ function Kicker({ text }: { text: string }) {
   );
 }
 
-/** Drops ?token= from the address bar and history once it is spent, so it isn't shared or reused. */
+const noopSubscribe = () => () => {};
+
+// The token, read once per page load from `#token=` (or an older `?token=` link). Kept here
+// because the address bar is cleared straight after, so a later read would find nothing.
+let linkToken: string | null | undefined;
+function readLinkToken(): string | null {
+  linkToken ??= tokenFromLocation(window.location.search, window.location.hash);
+  return linkToken;
+}
+
+/** Clears the token from the address bar and history, so it isn't shared, synced or reused. */
 function dropTokenFromUrl() {
   try {
     window.history.replaceState(window.history.state, "", "/verify");
@@ -34,17 +45,21 @@ function dropTokenFromUrl() {
 }
 
 /**
- * The confirm button. The server only tells this component whether the URL holds a
- * well-formed token; the token itself is read from location at click time, so it never
- * appears in the server-rendered HTML or the RSC payload.
+ * The confirm button. The page is static and the token never reaches the server until the
+ * button's POST: it lives in the URL fragment, is read in the browser, and is cleared from the
+ * address bar as soon as the page loads, whether or not the person confirms.
  */
-export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
+export function VerifyPanel() {
   const hydrated = useHydrated();
-  const [state, setState] = useState<State>(
-    hasToken ? { kind: "idle" } : { kind: "result", status: "invalid" },
-  );
+  // undefined in the server HTML and during hydration.
+  const token = useSyncExternalStore(noopSubscribe, readLinkToken, () => undefined);
+  const [state, setState] = useState<State>({ kind: "idle" });
   const busyRef = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (token !== undefined && (window.location.search || window.location.hash)) dropTokenFromUrl();
+  }, [token]);
 
   function show(next: State) {
     setState(next);
@@ -54,12 +69,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
 
   async function confirm() {
     if (busyRef.current) return;
-    const token = new URLSearchParams(window.location.search).get("token");
-    if (!isTokenShape(token)) {
-      dropTokenFromUrl();
-      show({ kind: "result", status: "invalid" });
-      return;
-    }
+    if (!token) return;
     busyRef.current = true;
     setState({ kind: "submitting" });
     try {
@@ -75,7 +85,6 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
           ? body.status
           : null;
       if (status) {
-        dropTokenFromUrl();
         show({ kind: "result", status, ...(status === "expired" ? { linkToken: token } : {}) });
       } else {
         // Errors keep focus on the button; the alert region announces them.
@@ -95,9 +104,12 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
     busyRef.current = false;
   }
 
-  if (state.kind === "result") {
-    const result = copy.results[state.status];
-    const verified = state.status === "verified";
+  // No token in the link at all: say so straight away, no button.
+  const view: State = token === null && state.kind === "idle" ? { kind: "result", status: "invalid" } : state;
+
+  if (view.kind === "result") {
+    const result = copy.results[view.status];
+    const verified = view.status === "verified";
     return (
       <section aria-labelledby="verify-heading">
         <Kicker text={verified ? copy.kickerVerified : copy.kicker} />
@@ -138,7 +150,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
         ) : (
           <div className="glass-card mt-8 rounded-[32px] p-5 sm:p-7">
             <h2 className="mb-3 font-bold text-bestie-ink">{copy.resendHeading}</h2>
-            <ResendForm linkToken={state.linkToken ?? null} />
+            <ResendForm linkToken={view.linkToken ?? null} />
           </div>
         )}
       </section>

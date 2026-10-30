@@ -56,9 +56,14 @@ export function expiresAt(createdAt: Date): Date {
   return new Date(createdAt.getTime() + VERIFY_TTL_MINUTES * 60_000);
 }
 
+/**
+ * `/verify#token=…`. The fragment is never sent to a server, so the token stays out of request
+ * logs (ours, Vercel's, a mail scanner's) and out of the page HTML. /verify reads it in the
+ * browser (src/lib/link-handoff.ts), which still accepts the older `?token=` links.
+ */
 export function verifyUrl(token: string): string {
   const url = new URL("/verify", site.url);
-  url.searchParams.set("token", token);
+  url.hash = new URLSearchParams({ token }).toString();
   return url.toString();
 }
 

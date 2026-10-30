@@ -73,8 +73,9 @@ describe("tokens", () => {
     const { token } = generateToken();
     const url = new URL(verifyUrl(token));
     expect(url.pathname).toBe("/verify");
-    expect(url.searchParams.get("token")).toBe(token);
-    expect([...url.searchParams.keys()]).toEqual(["token"]);
+    // In the fragment, which browsers never send to a server.
+    expect(url.search).toBe("");
+    expect(new URLSearchParams(url.hash.slice(1)).get("token")).toBe(token);
   });
 });
 
@@ -179,7 +180,7 @@ describe("issueVerification", () => {
     expect(sendMock).toHaveBeenCalledTimes(1);
     const arg = sendMock.mock.calls[0]?.[0];
     expect(arg?.to).toBe(EMAIL);
-    const token = new URL(arg?.url ?? "").searchParams.get("token");
+    const token = new URLSearchParams(new URL(arg?.url ?? "").hash.slice(1)).get("token");
     expect(isTokenShape(token)).toBe(true);
     // The rpc got the hash of exactly that token.
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).p_token_hash).toBe(hashToken(token ?? ""));

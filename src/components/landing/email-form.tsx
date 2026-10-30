@@ -7,26 +7,10 @@ import { emailFormCopy } from "@/content/landing";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
 import { checkEmail, detectSchool } from "@/lib/email";
+import { rememberSignupEmail, signupHref } from "@/lib/link-handoff";
 import { useKeyboardLift } from "./use-keyboard-lift";
 
 type Placement = "hero" | "bottom";
-
-function buildSignupUrl(email: string): string {
-  const url = new URL(site.signupPath, window.location.origin);
-  url.searchParams.set("email", email);
-
-  const current = new URLSearchParams(window.location.search);
-  for (const [key, value] of current) {
-    if (key.startsWith("utm_") && value) url.searchParams.set(key, value);
-  }
-  for (const [key, value] of Object.entries(site.utmDefaults)) {
-    if (!current.get(key)) url.searchParams.set(key, value);
-  }
-
-  return url.origin === window.location.origin
-    ? `${url.pathname}${url.search}${url.hash}`
-    : url.toString();
-}
 
 export function EmailForm({ placement }: { placement: Placement }) {
   const inputId = `${placement}-email`;
@@ -94,7 +78,9 @@ export function EmailForm({ placement }: { placement: Placement }) {
       keepalive: true,
     }).catch(() => {});
 
-    window.location.assign(buildSignupUrl(email));
+    // The email goes to /signup through sessionStorage, never the address bar.
+    rememberSignupEmail(email);
+    window.location.assign(signupHref(site.signupPath, window.location.origin, window.location.search, site.utmDefaults));
   }
 
   return (
@@ -117,7 +103,8 @@ export function EmailForm({ placement }: { placement: Placement }) {
       >
         {/*
           action/method only matter before hydration (slow phones): a native submit then goes
-          straight to the signup page with the email, which is where we were headed anyway.
+          straight to the signup page with ?email=, which /signup reads once and then removes
+          from the address bar.
         */}
         <form
           noValidate
