@@ -70,7 +70,7 @@ const terms: LegalDoc = {
         `You sign up with an email address, and you must confirm that you control it. Any email address works, including a personal one; a work or school address gives us more context for introductions, but it is not required. We email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. Using a work or school address does not mean your employer or school is connected to us, and we never contact them. You agree to:`,
         {
           list: [
-            "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
+            "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (you can also fill in the sign-up form again: your new answers replace your profile once you confirm the link we email you);",
             "use only your own email address and phone number;",
             "keep one account per person and not share, sell or transfer it; and",
             "tell us right away at " + email + " if you think someone else is using your account.",
@@ -273,7 +273,7 @@ const privacy: LegalDoc = {
           list: [
             "Email address: any email address you choose, used to confirm you are a real person and to contact you about your account. We also note whether it is a school (.edu), work or personal address, and use that for matching. We never email your coworkers or classmates.",
             "Life stage: where you are in life and whether you are open to meeting people at a different stage, used for matching. If you sign up with a school email, we ask whether you are a student or a working professional. If you sign up with a personal email, we ask whether you are in college, a working professional or something else. If you sign up with a work email, we treat you as a working professional and do not ask.",
-            "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used.",
+            "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used. Until you confirm, the answers you sent are kept with that link and only become your profile when you confirm it.",
             "Mobile phone number: used to text you introductions and account messages.",
             "First name: shown to members you are introduced to.",
             "Birthday: used to confirm you are 18 or older and to work out your age for matching. Members you are introduced to may see your age, never your birth date.",
@@ -286,7 +286,7 @@ const privacy: LegalDoc = {
             "Messages you send us, for example by text or email.",
           ],
         },
-        `Confirming your email: after you sign up, we send one email to the address you gave us with a link to confirm it is yours. The link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. Opening the link does not confirm anything by itself; you confirm by tapping the button on the page it opens. You can ask for a new link, up to 3 per hour. If you do not confirm within 7 days, we delete your sign-up. The email contains no tracking pixels or tracked links.`,
+        `Confirming your email: after you sign up, we send one email to the address you gave us with a link to confirm it is yours. The link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. Opening the link does not confirm anything by itself; you confirm by tapping the button on the page it opens. You can ask for a new link, up to 3 per hour; a new link replaces the earlier ones. Your answers become your profile only when you confirm, so a person who types your email can't confirm a profile for you. If you do not confirm, we delete the answers you sent within 7 days. The email contains no tracking pixels or tracked links.`,
         "Information collected automatically:",
         {
           list: [
@@ -338,9 +338,9 @@ const privacy: LegalDoc = {
           list: [
             "Account and profile information: while your account is open. When you ask us to delete your account, we delete it within 30 days, except where the law requires us to keep it.",
             "Waitlist emails from people who never finish signing up: up to 12 months from when you first gave us your email, then deleted.",
-            "Sign-ups whose email is never confirmed: deleted 7 days after you sign up.",
+            "Sign-ups whose email is never confirmed: the answers you sent are deleted about a day after the last confirmation link expires, and in any case within 7 days of signing up.",
             `Email confirmation links: each link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. We delete the record of a used or expired link about a day later.`,
-            "Records of your text-message consent and opt-outs: for as long as the law requires, typically up to 4 years, to show we followed texting rules.",
+            "Records of your text-message consent (your number, when you agreed, and which version of the consent wording you saw): kept apart from your profile for 4 years, even after you delete your account, to show we followed texting rules. Then deleted.",
             "Backups: deleted data may stay in encrypted backups for up to 30 more days before it is overwritten.",
           ],
         },
@@ -353,8 +353,8 @@ const privacy: LegalDoc = {
         {
           list: [
             "Texts: reply STOP to any message to stop texts, or HELP for help.",
-            `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. This is also how you change your profile: submitting the sign-up form again keeps your original answers.`,
-            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email kept in session storage for the resend button is removed when you close the tab.",
+            `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. You can also change your profile by filling in the sign-up form again: your new answers replace the old ones once you confirm the link we email you.`,
+            "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email and the codes kept in session storage for the sign-up and resend steps are removed when you close the tab.",
           ],
         },
         "Depending on where you live, you may have additional rights, such as to know what we hold about you, to get a copy, to correct or delete it, and to appeal our decision on a request. You can use any of these rights by emailing us. We will verify your request by confirming you control the email address on the account, and we will not treat you differently for using your rights. Because we do not sell or share personal information for targeted advertising, we treat Global Privacy Control signals as a confirmation of that choice.",
@@ -417,8 +417,8 @@ const cookies: LegalDoc = {
         {
           list: [
             "Campaign storage (local storage, essential): when you arrive from an ad or tracked link, we save the campaign parameters and ad click identifiers from the address, with the time they were captured, under the key \"bestie_attribution\". It stays on your device until you clear your browser data, and it is sent to us only when you submit your email or the sign-up form.",
-            "Sign-up hand-off (page address, essential): your email and campaign parameters are carried from the landing page to the sign-up page in the page address so you do not have to type them again.",
-            "Resend button (session storage, essential): after you sign up, we keep your email under the key \"bestie_verify_email\" in your browser's session storage so the \"send me a new link\" button knows where to send it. It is never put in a page address, and your browser deletes it when you close the tab.",
+            "Sign-up hand-off (session storage, essential): when you enter your email on the home page, we keep it under the key \"bestie_signup_email\" in your browser's session storage so the sign-up page does not ask for it again. Campaign parameters travel in the page address; your email never does. Your browser deletes it when you close the tab.",
+            "Resend button (session storage, essential): after you sign up, we keep your email under the key \"bestie_verify_email\" in your browser's session storage so the \"send me a new link\" button knows where to send it. Next to it, under \"bestie_verify_handle\", we keep a random code that lets that button send a new link for the exact answers you sent. Neither is ever put in a page address, and your browser deletes both when you close the tab.",
             "Bot check (Cloudflare Turnstile, essential): the sign-up and new-link forms load Cloudflare's Turnstile script and a small frame from challenges.cloudflare.com. When we tested it, it set no cookies and stored nothing on our site. Inside its own frame, on Cloudflare's domain, it keeps one local storage entry named \"cf.turnstile.u\". See Cloudflare's Turnstile Privacy Addendum at https://www.cloudflare.com/turnstile-privacy-policy/.",
           ],
         },

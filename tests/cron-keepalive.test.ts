@@ -47,6 +47,7 @@ describe("GET /api/cron/keepalive", () => {
         tokens: { mode: "dry_run", count: 3 },
         unverifiedSignups: { mode: "dry_run", count: 3 },
       },
+      consentRetention: { mode: "dry_run", count: 3 },
     });
     const urls = fetchMock.mock.calls.map(([u]) => String(u));
     expect(urls).toEqual([
@@ -54,8 +55,9 @@ describe("GET /api/cron/keepalive", () => {
       "https://proj.supabase.co/rest/v1/rpc/purge_stale_leads",
       "https://proj.supabase.co/rest/v1/rpc/purge_email_verifications",
       "https://proj.supabase.co/rest/v1/rpc/purge_unverified_signups",
+      "https://proj.supabase.co/rest/v1/rpc/purge_sms_consent_log",
     ]);
-    for (const i of [1, 2, 3]) {
+    for (const i of [1, 2, 3, 4]) {
       expect(JSON.parse(String(fetchMock.mock.calls[i]?.[1]?.body))).toEqual({ dry_run: true });
     }
     for (const event of ["verify_token_retention", "unverified_signup_retention"]) {
@@ -163,6 +165,7 @@ describe("GET /api/cron/keepalive", () => {
       pinged: false,
       retention: "skipped",
       verifyRetention: "skipped",
+      consentRetention: "skipped",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -172,5 +175,27 @@ describe("GET /api/cron/keepalive", () => {
     expect(res.status).toBe(405);
     expect(res.headers.get("allow")).toBe("GET");
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("deletes old consent records only with LEADS_RETENTION_MODE=delete", async () => {
+    vi.stubEnv("LEADS_RETENTION_MODE", "delete");
+    const res = await get(`Bearer ${SECRET}`);
+    expect(await res.json()).toMatchObject({ consentRetention: { mode: "delete", count: 3 } });
+    const call = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/rpc/purge_sms_consent_log"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ dry_run: false });
+  });
+
+  it("a missing purge_sms_consent_log (migration 007 not run) doesn't fail the keepalive", async () => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes("purge_sms_consent_log")
+        ? Response.json({ code: "PGRST202", message: "x" }, { status: 404 })
+        : String(input).includes("/rpc/")
+          ? Response.json(3)
+          : Response.json([{ id: 1 }]),
+    );
+    const res = await get(`Bearer ${SECRET}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, consentRetention: "error" });
+    expect(logs.text()).toContain("consent_log_retention_failed");
   });
 });

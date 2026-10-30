@@ -394,6 +394,9 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
     /** Calls public.purge_unverified_signups: signups still unverified 7 days after created_at. */
     purgeUnverifiedSignups: (dryRun: boolean) => purge("purge_unverified_signups", dryRun),
 
+    /** Calls public.purge_sms_consent_log (migration 007): consent records older than 4 years. */
+    purgeSmsConsentLog: (dryRun: boolean) => purge("purge_sms_consent_log", dryRun),
+
     /**
      * Calls public.create_email_verification, which checks the signup exists and is not
      * verified, enforces the per-email hourly cap and inserts the token hash, all under one

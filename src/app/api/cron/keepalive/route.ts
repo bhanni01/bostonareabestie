@@ -11,6 +11,8 @@ import { getSupabaseStore, logServer, storeErrorFields, type RetentionResult } f
 //   3. Email verification retention, dry run unless VERIFY_RETENTION_MODE=delete:
 //      purge_email_verifications (used or expired links older than 1 day) and
 //      purge_unverified_signups (signups still unverified 7 days after created_at).
+//   4. Text-consent records older than 4 years (purge_sms_consent_log, migration 007), dry run
+//      unless LEADS_RETENTION_MODE=delete. Before 007 runs it logs consent_log_retention_failed.
 // Protected by CRON_SECRET; see docs/DATABASE.md "Deploy checklist".
 
 type Step = RetentionResult | "error";
@@ -22,6 +24,7 @@ type Body =
       pinged: boolean;
       retention: RetentionResult | "skipped" | "error";
       verifyRetention: VerifyRetention | "skipped";
+      consentRetention: Step | "skipped";
     }
   | { ok: false; reason: "cron_unconfigured" | "unauthorized" | "store_error" };
 
@@ -48,6 +51,7 @@ export async function GET(request: Request) {
       pinged: false,
       retention: "skipped",
       verifyRetention: "skipped",
+      consentRetention: "skipped",
     });
   }
 
@@ -87,8 +91,12 @@ export async function GET(request: Request) {
     ),
   };
 
+  const consentRetention = await step("consent_log_retention", () =>
+    supabase.purgeSmsConsentLog(process.env.LEADS_RETENTION_MODE?.trim() !== "delete"),
+  );
+
   logServer("info", "keepalive_ok");
-  return reply<Body>(200, { ok: true, pinged: true, retention, verifyRetention });
+  return reply<Body>(200, { ok: true, pinged: true, retention, verifyRetention, consentRetention });
 }
 
 const notAllowed = methodNotAllowed("GET");
