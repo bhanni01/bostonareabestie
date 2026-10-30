@@ -17,11 +17,7 @@ beforeEach(() => {
   vi.stubEnv("VERIFY_RETENTION_MODE", "");
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input) =>
-    String(input).includes("/rpc/face_files_due")
-      ? Response.json([])
-      : String(input).includes("/rpc/")
-        ? Response.json(3)
-        : Response.json([{ id: 1 }]),
+    String(input).includes("/rpc/") ? Response.json(3) : Response.json([{ id: 1 }]),
   );
   vi.stubGlobal("fetch", fetchMock);
   logs = captureLogs();
@@ -51,7 +47,6 @@ describe("GET /api/cron/keepalive", () => {
         tokens: { mode: "dry_run", count: 3 },
         unverifiedSignups: { mode: "dry_run", count: 3 },
       },
-      faceRetention: { checks: 0, paths: 0 },
     });
     const urls = fetchMock.mock.calls.map(([u]) => String(u));
     expect(urls).toEqual([
@@ -59,7 +54,6 @@ describe("GET /api/cron/keepalive", () => {
       "https://proj.supabase.co/rest/v1/rpc/purge_stale_leads",
       "https://proj.supabase.co/rest/v1/rpc/purge_email_verifications",
       "https://proj.supabase.co/rest/v1/rpc/purge_unverified_signups",
-      "https://proj.supabase.co/rest/v1/rpc/face_files_due",
     ]);
     for (const i of [1, 2, 3]) {
       expect(JSON.parse(String(fetchMock.mock.calls[i]?.[1]?.body))).toEqual({ dry_run: true });
@@ -169,95 +163,8 @@ describe("GET /api/cron/keepalive", () => {
       pinged: false,
       retention: "skipped",
       verifyRetention: "skipped",
-      faceRetention: "skipped",
     });
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("deletes due face files through Storage, then marks those checks, with no dry run", async () => {
-    fetchMock.mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/rpc/face_files_due")) {
-        return Response.json([
-          { id: 7, scope: "selfies" },
-          { id: 9, scope: "all" },
-        ]);
-      }
-      if (url.includes("/storage/v1/")) return Response.json([]);
-      return url.includes("/rpc/") ? Response.json(1) : Response.json([]);
-    });
-    const res = await get(`Bearer ${SECRET}`);
-    expect(res.status).toBe(200);
-    // Selfies: 2 attempts x 3 steps. All: 3 photos + 6 selfie frames.
-    expect(await res.json()).toMatchObject({ faceRetention: { checks: 2, paths: 15 } });
-
-    const calls = fetchMock.mock.calls.map(([u, init]) => ({ url: String(u), init }));
-    const due = calls.find((c) => c.url.endsWith("/rpc/face_files_due"));
-    expect(JSON.parse(String(due?.init?.body))).toEqual({ p_limit: 100 });
-
-    const deletes = calls.filter((c) => c.url.includes("/storage/v1/"));
-    expect(deletes.map((c) => [c.url, c.init?.method])).toEqual([
-      ["https://proj.supabase.co/storage/v1/object/face-checks", "DELETE"],
-      ["https://proj.supabase.co/storage/v1/object/face-checks", "DELETE"],
-    ]);
-    expect(JSON.parse(String(deletes[0]?.init?.body)).prefixes).toEqual([
-      "9/photo-1.jpg",
-      "9/photo-2.jpg",
-      "9/photo-3.jpg",
-      "9/selfie-1-straight.jpg",
-      "9/selfie-1-left.jpg",
-      "9/selfie-1-right.jpg",
-      "9/selfie-2-straight.jpg",
-      "9/selfie-2-left.jpg",
-      "9/selfie-2-right.jpg",
-    ]);
-    expect(JSON.parse(String(deletes[1]?.init?.body)).prefixes).toEqual([
-      "7/selfie-1-straight.jpg",
-      "7/selfie-1-left.jpg",
-      "7/selfie-1-right.jpg",
-      "7/selfie-2-straight.jpg",
-      "7/selfie-2-left.jpg",
-      "7/selfie-2-right.jpg",
-    ]);
-
-    const marks = calls.filter((c) => c.url.endsWith("/rpc/mark_face_files_deleted"));
-    expect(marks.map((c) => JSON.parse(String(c.init?.body)))).toEqual([
-      { p_ids: [9], p_scope: "all" },
-      { p_ids: [7], p_scope: "selfies" },
-    ]);
-    // Each mark comes after its delete, so a failed delete is retried tomorrow.
-    expect(calls.findIndex((c) => c === marks[0])).toBeGreaterThan(calls.findIndex((c) => c === deletes[0]));
-
-    const line = logs.lines.find((l) => l.includes('"event":"face_file_retention"')) ?? "";
-    expect(JSON.parse(line)).toMatchObject({ checks: 2, paths: 15 });
-    expect(logs.text()).not.toContain("photo-1.jpg");
-  });
-
-  it("a failed Storage delete marks nothing and doesn't stop the keepalive", async () => {
-    fetchMock.mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/rpc/face_files_due")) return Response.json([{ id: 9, scope: "all" }]);
-      if (url.includes("/storage/v1/")) return Response.json({ statusCode: "500", error: "boom" }, { status: 500 });
-      return url.includes("/rpc/") ? Response.json(1) : Response.json([]);
-    });
-    const res = await get(`Bearer ${SECRET}`);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, faceRetention: "error" });
-    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("mark_face_files_deleted"))).toBe(false);
-    expect(logs.text()).toContain("face_file_retention_failed");
-  });
-
-  it("a missing face_files_due (migration 004 not run) is an error, not a failed keepalive", async () => {
-    fetchMock.mockImplementation(async (input) =>
-      String(input).includes("/rpc/face_files_due")
-        ? Response.json({ code: "PGRST202", message: "Could not find the function" }, { status: 404 })
-        : String(input).includes("/rpc/")
-          ? Response.json(3)
-          : Response.json([]),
-    );
-    const res = await get(`Bearer ${SECRET}`);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, faceRetention: "error", retention: { count: 3 } });
   });
 
   it.each(["POST", "PUT", "PATCH", "DELETE"] as const)("%s is a JSON 405 with Allow: GET", async (method) => {

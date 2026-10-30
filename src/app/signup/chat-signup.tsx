@@ -12,12 +12,10 @@ import { bestieTypes, emailFormCopy, neighborhoods, signupPage } from "@/content
 import {
   availabilityOptions,
   chatCopy,
-  frequencyOptions,
   genderOptions,
   hangSizeOptions,
   interestOptions,
   lifeNowOptions,
-  plannerOptions,
   pronounOptions,
   saturdayOptions,
   socialBatteryOptions,
@@ -595,14 +593,6 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
             focusOnMount={focus}
             onSend={(v) => advance({ availability: v })}
           />
-        );
-      case "frequency":
-        return (
-          <ChoiceAnswer key={step} options={frequencyOptions} groupLabel={g.frequency} focusOnMount={focus} onPick={(v) => advance({ frequency: v })} />
-        );
-      case "planner":
-        return (
-          <ChoiceAnswer key={step} options={plannerOptions} groupLabel={g.planner} focusOnMount={focus} onPick={(v) => advance({ planner: v })} />
         );
       case "phone":
         return (

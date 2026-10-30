@@ -4,11 +4,9 @@
 import { bestieTypes, emailFormCopy, neighborhoods } from "@/content/landing";
 import {
   availabilityOptions,
-  frequencyOptions,
   genderOptions,
   hangSizeOptions,
   lifeNowOptions,
-  plannerOptions,
   pronounOptions,
   socialBatteryOptions,
   tenureOptions,
@@ -36,8 +34,6 @@ export type LifeNow = ValueOf<typeof lifeNowOptions>;
 export type HangSize = ValueOf<typeof hangSizeOptions>;
 export type SocialBattery = ValueOf<typeof socialBatteryOptions>;
 export type Availability = ValueOf<typeof availabilityOptions>;
-export type Frequency = ValueOf<typeof frequencyOptions>;
-export type Planner = ValueOf<typeof plannerOptions>;
 export type Neighborhood = (typeof neighborhoods)[number];
 export type BestieType = (typeof bestieTypes.items)[number];
 
@@ -79,8 +75,6 @@ export type SignupData = {
   hangSize: HangSize;
   socialBattery: SocialBattery;
   availability: Availability[];
-  frequency: Frequency;
-  planner: Planner;
   icebreaker: string;
   ageConfirmed: true; // derived from birthDate
   smsConsent: true;
@@ -116,8 +110,6 @@ export const SIGNUP_FIELDS: readonly SignupField[] = [
   "hangSize",
   "socialBattery",
   "availability",
-  "frequency",
-  "planner",
   "phone",
   "smsConsent",
   "icebreaker",
@@ -347,10 +339,6 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
   if (!hangSize) errors.hangSize = SIGNUP_MESSAGES.pickOne;
   const socialBattery = oneOf(socialBatteryOptions, body.socialBattery);
   if (!socialBattery) errors.socialBattery = SIGNUP_MESSAGES.pickOne;
-  const frequency = oneOf(frequencyOptions, body.frequency);
-  if (!frequency) errors.frequency = SIGNUP_MESSAGES.pickOne;
-  const planner = oneOf(plannerOptions, body.planner);
-  if (!planner) errors.planner = SIGNUP_MESSAGES.pickOne;
 
   // Optional: an empty list means "nothing new".
   const lifeNow = body.lifeNow === undefined ? [] : someOf(lifeNowOptions, body.lifeNow);
@@ -418,8 +406,6 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
     !hangSize ||
     !socialBattery ||
     !availability ||
-    !frequency ||
-    !planner ||
     !icebreaker.ok
   ) {
     return { ok: false, errors };
@@ -445,8 +431,6 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
     hangSize,
     socialBattery,
     availability,
-    frequency,
-    planner,
     icebreaker: icebreaker.value,
     ageConfirmed: true,
     smsConsent: true,

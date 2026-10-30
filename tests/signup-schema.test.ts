@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import { bestieTypes, neighborhoods } from "@/content/landing";
 import {
   availabilityOptions,
-  frequencyOptions,
   hangSizeOptions,
   lifeNowOptions,
-  plannerOptions,
   socialBatteryOptions,
   tenureOptions,
   travelOptions,
@@ -102,8 +100,6 @@ describe("validateSignup", () => {
         hangSize: "small_group",
         socialBattery: "middle",
         availability: ["weekday_evenings", "weekend_mornings"],
-        frequency: "biweekly",
-        planner: "both",
         icebreaker: "",
         ageConfirmed: true,
         smsConsent: true,
@@ -125,14 +121,12 @@ describe("validateSignup", () => {
         "birthDate",
         "email",
         "firstName",
-        "frequency",
         "gender",
         "hangSize",
         "interests",
         "meet",
         "neighborhood",
         "phone",
-        "planner",
         "pronouns",
         "smsConsent",
         "socialBattery",
@@ -290,8 +284,6 @@ describe("validateSignup", () => {
       ["tenure", tenureOptions],
       ["hangSize", hangSizeOptions],
       ["socialBattery", socialBatteryOptions],
-      ["frequency", frequencyOptions],
-      ["planner", plannerOptions],
     ] as const)("%s accepts every stored value and rejects labels", (field, options) => {
       for (const o of options) expect(check({ ...valid(), [field]: o.value }).ok).toBe(true);
       expect(errorsFor({ ...valid(), [field]: options[0].label })[field]).toBeDefined();

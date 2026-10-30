@@ -33,7 +33,7 @@ export const site = {
     email: "hello@bostonareabestie.com",
     governingState: "Massachusetts",
     venue: "Suffolk County, Massachusetts",
-    effectiveDate: "October 29, 2026",
+    effectiveDate: "October 30, 2026",
   },
   // Sender for transactional email (src/lib/server/email.ts). The domain must be verified in
   // Resend. Replies go to the human inbox, not the no-reply sender.

@@ -1,5 +1,4 @@
 import { checkCronAuth } from "@/lib/server/cron-auth";
-import { purgeFaceFiles, type FaceRetention } from "@/lib/server/face-check";
 import { methodNotAllowed, reply } from "@/lib/server/http";
 import { getSupabaseStore, logServer, storeErrorFields, type RetentionResult } from "@/lib/server/store";
 
@@ -12,9 +11,6 @@ import { getSupabaseStore, logServer, storeErrorFields, type RetentionResult } f
 //   3. Email verification retention, dry run unless VERIFY_RETENTION_MODE=delete:
 //      purge_email_verifications (used or expired links older than 1 day) and
 //      purge_unverified_signups (signups still unverified 7 days after created_at).
-//   4. Face-check files (src/lib/server/face-check.ts, purgeFaceFiles): selfie frames once a
-//      human decides or 30 days pass, and every file of a failed or abandoned check. Always
-//      deletes, no dry run: the privacy policy promises it. Logs counts only.
 // Protected by CRON_SECRET; see docs/DATABASE.md "Deploy checklist".
 
 type Step = RetentionResult | "error";
@@ -26,7 +22,6 @@ type Body =
       pinged: boolean;
       retention: RetentionResult | "skipped" | "error";
       verifyRetention: VerifyRetention | "skipped";
-      faceRetention: FaceRetention | "skipped" | "error";
     }
   | { ok: false; reason: "cron_unconfigured" | "unauthorized" | "store_error" };
 
@@ -53,7 +48,6 @@ export async function GET(request: Request) {
       pinged: false,
       retention: "skipped",
       verifyRetention: "skipped",
-      faceRetention: "skipped",
     });
   }
 
@@ -93,17 +87,8 @@ export async function GET(request: Request) {
     ),
   };
 
-  let faceRetention: FaceRetention | "error";
-  try {
-    faceRetention = await purgeFaceFiles(supabase);
-    logServer("info", "face_file_retention", faceRetention);
-  } catch (err) {
-    faceRetention = "error";
-    logServer("error", "face_file_retention_failed", storeErrorFields(err));
-  }
-
   logServer("info", "keepalive_ok");
-  return reply<Body>(200, { ok: true, pinged: true, retention, verifyRetention, faceRetention });
+  return reply<Body>(200, { ok: true, pinged: true, retention, verifyRetention });
 }
 
 const notAllowed = methodNotAllowed("GET");

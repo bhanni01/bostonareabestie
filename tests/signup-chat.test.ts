@@ -43,8 +43,6 @@ const full = (): Answers => ({
   hangSize: "small_group",
   socialBattery: "middle",
   availability: ["weekday_evenings", "weekend_mornings"],
-  frequency: "biweekly",
-  planner: "plus_one",
   phoneDigits: "6175550123",
   smsConsent: true,
   icebreaker: "what's the best thing you ate this week?",
@@ -187,14 +185,6 @@ describe("botLines", () => {
     expect(botLines("lifeNow", { tenure: "local" }, false)[0]).toBe("got it");
   });
 
-  it.each([
-    ["planner", /always say yes/],
-    ["plus_one", /pair you with a planner/],
-    ["both", /flexible/],
-  ] as const)("answers a %s before asking for the number", (planner, line) => {
-    expect(botLines("phone", { planner }, false)[0]).toMatch(line);
-  });
-
   it("every question ends on something to answer", () => {
     for (const s of STEP_IDS) {
       const lines = botLines(s, full(), false);
@@ -220,7 +210,6 @@ describe("answerSummary", () => {
     ["ageRange", "24 to 34"],
     ["interests", "red sox, live music and pickleball"],
     ["availability", "weekday evenings and weekend mornings"],
-    ["planner", "plus-one, i'll show up"],
     ["phone", "(617) 555-0123"],
   ] as const)("%s reads %j", (step, text) => {
     expect(answerSummary(step, full())).toBe(text);
@@ -261,11 +250,11 @@ describe("toPayload", () => {
   });
 
   it("an unfinished chat fails validation instead of sending blanks", () => {
-    const { planner: _omit, ...rest } = full();
+    const { hangSize: _omit, ...rest } = full();
     void _omit;
     const r = validateSignup(toPayload(rest), TODAY);
     expect(r.ok).toBe(false);
-    expect(!r.ok && Object.keys(r.errors)).toEqual(["planner"]);
+    expect(!r.ok && Object.keys(r.errors)).toEqual(["hangSize"]);
   });
 
   it("never sends consent it didn't get", () => {

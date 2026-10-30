@@ -174,13 +174,6 @@ day; Vercel may fire it any time within that hour). The route:
    `verify_token_retention` / `unverified_signup_retention` with `mode` and `count`. A missing
    function logs `<event>_failed` and doesn't fail the keepalive.
 
-5. Deletes face-check files that are due (see "Migration: face check" below): selfie frames once
-   a human decides the check or 30 days pass, and every file of a failed check or one left
-   unfinished 7 days past its expiry. **No dry run**: the privacy policy promises selfies are gone
-   within 30 days. It deletes through the Storage API first and marks the checks after, so a failed
-   delete is retried the next day. Logs `face_file_retention` with `checks` and `paths` (paths
-   asked to be deleted, missing ones included), or `face_file_retention_failed`.
-
 Check runs in Vercel > Project > Cron Jobs (or Logs, filter `/api/cron/keepalive`).
 
 ## Deploy checklist (owner)
@@ -249,13 +242,6 @@ delete from public.signups where email = lower(trim('person@example.com'));
 delete from public.leads   where email = lower(trim('person@example.com'));
 delete from public.email_verifications
 where email = lower(trim('person@example.com'));
-
--- Face check (migration 004): list their checks first, to delete the files.
-select id, status from public.face_checks
-where email = lower(trim('person@example.com'));
--- Then Storage > face-checks > delete each folder named after an id above
--- (photos and any selfie frames live under <id>/). Then the rows:
-delete from public.face_checks where email = lower(trim('person@example.com'));
 
 -- Or fix one field after confirming it's really them (reply from that inbox).
 update public.signups set first_name = 'New Name' where email = lower(trim('person@example.com'));
@@ -565,6 +551,15 @@ Age isn't stored, because a stored number goes stale on every birthday. The view
 `birth_date` in Boston's date each time you open it. Rows from before migration 003 have no
 birthday, so their age is empty.
 
+The same file removes the photo + selfie face check: it drops `face_checks`, its functions and
+`signups.face_checked_at`. Only the email is verified now, so matching filters on
+`email_verified_at is not null` alone. SQL can't delete Storage files, so after running it:
+Supabase > Storage > `face-checks` > select all > Delete, then the bucket's ⋯ menu > Delete bucket.
+The Vercel env vars `ADMIN_PASSWORD` and `ONNXRUNTIME_NODE_INSTALL` are no longer read; delete them.
+
+`frequency` and `planner` are no longer asked. The columns stay so earlier answers are kept; new
+rows leave them empty.
+
 ## Migration: chat signup answers
 
 `/signup` is a text-thread chat (`src/app/signup/chat-signup.tsx`) that asks more than the old
@@ -621,106 +616,3 @@ Matching isn't built yet. When it is, filter `where email_verified_at is not nul
    One row with your answers. Vercel > Logs shows `signup_saved`.
 4. **Webhook receivers** (only if you use `SIGNUP_WEBHOOK_URL`): signup events now carry the new
    camelCase fields shown under "Webhook payload". Ignore unknown fields or add columns for them.
-
-## Migration: face check
-
-After someone confirms their email, `/photos` takes 1 to 3 photos and `/selfie` takes a live selfie
-with a head-turn challenge. The server compares the selfie with every photo using open models
-(`models/face/`, run by `src/lib/server/face/`): a clear match passes, a close call goes to a human,
-a poor match gets one retake and then a human. Nothing is auto-rejected. Face embeddings are never
-stored, only the lowest match score. The SQL is
-[`docs/migrations/004_face_check.sql`](migrations/004_face_check.sql). Every line is under 90
-characters, and it is safe to run twice. Needs 002.
-
-What it adds:
-
-| Object | Job |
-| --- | --- |
-| `signups.face_checked_at` | `null` until a check passes (automatically or by a human). |
-| `face_checks` | One row per face-check token. `email`, `verification_id` (the email link that started it, one check per link), `token_hash` (hex SHA-256, never the token), `expires_at` (24 hours), `consent_at`, `photo_slots` (1..3), `selfie_attempts`, the live challenge (`challenge_hash`, `challenge_steps`, `challenge_expires_at`, 2 minutes), `status` (`open` \| `passed` \| `needs_review` \| `failed`), `score`, `review_reason` (`grey_zone` \| `retakes_used` \| `no_camera`), `decided_at`, `decided_by` (`auto` \| `human`), `selfies_deleted_at`, `photos_deleted_at`. RLS on, no policies. |
-| Storage bucket `face-checks` | Private, JPEG only, 5 MB per file. `<id>/photo-<slot>.jpg` (re-encoded, max 1600 px, no EXIF) and, only for checks waiting on a human, `<id>/selfie-<attempt>-<step>.jpg`. |
-| `create_face_check`, `get_face_check`, `consent_face_check`, `set_face_check_photo`, `start_face_challenge`, `consume_face_challenge`, `save_face_result` | Called by the app with the service role. `get_face_check` never returns the email. |
-| `decide_face_check(id, passed)` | For you, in the SQL Editor. Not callable by the app. |
-| `face_files_due`, `mark_face_files_deleted` | Retention, called by the keepalive cron (step 5 above). |
-
-**Matching rule:** introduce only signups with `email_verified_at is not null` **and**
-`face_checked_at is not null`. Matching isn't built yet; whoever builds it must filter on both.
-
-The score bands, head-turn thresholds and minimum face size live in
-`src/lib/server/face/bands.ts`. They come from celebrity photos, which score higher than real
-selfies. Recalibrate on about 20 real selfie pairs (`npm run face:eval` shows the method).
-
-### Reviewing checks that need a human
-
-**Easy way: `/admin`.** Set `ADMIN_PASSWORD` (16+ characters, Production) in Vercel and redeploy.
-Open `https://bostonareabestie.com/admin`; the browser asks for a login (any username, that
-password). Each waiting person shows their name, email, phone, why they're waiting, their photos
-and selfie frames, and **approve** / **reject** buttons. Approve does what `decide_face_check(id,
-true)` does: the check becomes `passed` and `signups.face_checked_at` is stamped. The SQL steps
-below still work if you prefer them.
-
-
-1. List what's waiting, oldest first:
-   ```sql
-   select id, review_reason, score, selfie_attempts, photo_slots, created_at
-   from public.face_checks
-   where status = 'needs_review'
-   order by created_at;
-   ```
-   `grey_zone`: the selfie looked somewhat like the photos (score 0.30 to 0.50). `retakes_used`:
-   two attempts failed a head turn or scored low. `no_camera`: they had no camera, so there is no
-   selfie; judge the photos alone (one person, plausible, not a celebrity or stock photo).
-2. Supabase > Storage > `face-checks` > open the folder named after the `id`. Compare
-   `photo-*.jpg` with `selfie-<attempt>-straight.jpg` (and the `-left`/`-right` frames: the head
-   should really turn, and it should be the same person in all three).
-3. Decide in the SQL Editor:
-   ```sql
-   select public.decide_face_check(42, true);   -- passed: stamps signups.face_checked_at
-   select public.decide_face_check(42, false);  -- failed
-   ```
-   It answers `passed`, `failed` or `not_waiting` (already decided or wrong id).
-4. The next daily cron deletes the selfie frames of every decided check, and all files of a
-   failed one. Undecided selfies are deleted 30 days after the check started, decision or not, so
-   review within a few days. The member is told "we'll text you within 2 days" (`src/content/face-check.ts`):
-   texting them the outcome is manual for now.
-
-### Owner checklist: face check
-
-1. **Supabase first.** SQL Editor > New query > paste `docs/migrations/004_face_check.sql` > Run.
-   It should end with "Success. No rows returned". Check it took:
-   ```sql
-   select proname from pg_proc
-   where proname in ('create_face_check','get_face_check','consent_face_check',
-     'set_face_check_photo','start_face_challenge','consume_face_challenge',
-     'save_face_result','decide_face_check','face_files_due','mark_face_files_deleted');
-   select id, public, file_size_limit, allowed_mime_types
-   from storage.buckets where id = 'face-checks';
-   ```
-   Ten rows, then one row with `public = false`. If the bucket row is missing (some projects
-   restrict SQL on `storage`), create it in Storage > New bucket: name `face-checks`, **not**
-   public, file size limit 5 MB, allowed MIME type `image/jpeg`.
-   Deploying before this: `/api/verify` still verifies emails but logs
-   `face_check_create_failed` (`PGRST202`) and shows the "email us" fallback instead of
-   "add my photos".
-2. **Vercel env.** Project > Settings > Environment Variables > Add
-   `ONNXRUNTIME_NODE_INSTALL` = `skip`, all environments. It stops `onnxruntime-node`'s install
-   script from downloading GPU libraries on Vercel's Linux build machines. `next.config.ts` already
-   keeps them out of the bundle; this saves the download.
-3. **Deploy** (push to `main`).
-4. **Check the bundle.** Vercel > Deployments > the new one > Functions (or the build log):
-   `/api/face-check/photos` and `/api/face-check/selfie` should be roughly 80 to 90 MB, under the
-   250 MB limit. If a face route fails with `Library not loaded: libonnxruntime` or
-   `libonnxruntime.so.1: cannot open shared object file`, the tracing includes in
-   `next.config.ts` didn't match: check the platform folder name.
-5. **Check on real phones** (iPhone Safari and Android Chrome): sign up with your own work email,
-   confirm, add a photo, take the selfie. The camera prompt should appear only after tapping
-   "turn on my camera". Turn your head the way each step says: if every turn comes back
-   "we couldn't see the head turn", flip `LEFT_TURN_SIGN` in `src/lib/server/face/bands.ts`.
-   Then check Supabase: your `face_checks` row is `passed` and `signups.face_checked_at` is set.
-   Vercel > Logs: `face_check_started`, `face_photo_stored`, `face_challenge_started`,
-   `face_selfie_result`. None of them should contain a token, score or email.
-6. **Retention.** After the next daily cron, Vercel > Logs shows `face_file_retention`.
-7. **Existing members.** People who confirmed their email before this launch never got a
-   face-check token, and there is no way yet to start a check later (the token only comes from
-   `POST /api/verify`, and it lives in one browser tab for 24 hours). Decide how to invite them
-   before relying on `face_checked_at` for matching.

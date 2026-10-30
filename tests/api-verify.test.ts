@@ -3,8 +3,7 @@ import { captureLogs, freshIp, jsonRequest, rawRequest } from "./helpers";
 
 const route = await import("@/app/api/verify/route");
 const { POST } = route;
-const { generateToken, hashToken } = await import("@/lib/server/verification");
-const { isTokenShape } = await import("@/lib/verify");
+const { generateToken } = await import("@/lib/server/verification");
 
 const URL = "http://localhost/api/verify";
 const fetchMock = vi.fn<typeof fetch>();
@@ -30,7 +29,7 @@ async function call(req: Request) {
 }
 
 describe("POST /api/verify", () => {
-  it.each(["expired", "used", "invalid"] as const)("200 {status: %s} from the rpc, no face check", async (status) => {
+  it.each(["expired", "used", "invalid"] as const)("200 {status: %s} from the rpc", async (status) => {
     fetchMock.mockResolvedValueOnce(Response.json(status));
     const { token, tokenHash } = generateToken();
     const { res, body } = await call(jsonRequest(URL, { token }));
@@ -44,45 +43,13 @@ describe("POST /api/verify", () => {
     expect(logs.text()).not.toContain(token);
   });
 
-  it("verified starts a face check and hands its token to the browser, never to the logs", async () => {
-    fetchMock.mockResolvedValueOnce(Response.json("verified")).mockResolvedValueOnce(Response.json("created"));
-    const { token, tokenHash } = generateToken();
+  it("verified is one rpc call, and the token never reaches the logs", async () => {
+    const { token } = generateToken();
     const { res, body } = await call(jsonRequest(URL, { token }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(body).toMatchObject({ ok: true, status: "verified" });
-    const faceToken = body.faceToken;
-    if (!isTokenShape(faceToken)) throw new Error("expected a face token");
-    expect(faceToken).not.toBe(token);
-
-    const second = fetchMock.mock.calls[1];
-    expect(String(second?.[0])).toBe("https://proj.supabase.co/rest/v1/rpc/create_face_check");
-    expect(JSON.parse(String(second?.[1]?.body))).toEqual({
-      p_verify_token_hash: tokenHash,
-      p_face_token_hash: hashToken(faceToken),
-    });
-    expect(logs.text()).toContain("face_check_started");
+    expect(body).toEqual({ ok: true, status: "verified" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logs.text()).not.toContain(token);
-    expect(logs.text()).not.toContain(faceToken);
-  });
-
-  it.each(["exists", "not_verified"] as const)("verified without a face token when the database says %s", async (result) => {
-    fetchMock.mockResolvedValueOnce(Response.json("verified")).mockResolvedValueOnce(Response.json(result));
-    const { body } = await call(jsonRequest(URL, { token: generateToken().token }));
-    expect(body).toEqual({ ok: true, status: "verified" });
-    expect(logs.text()).toContain(`face_check_skipped_${result}`);
-  });
-
-  it("verified without a face token when starting the check fails", async () => {
-    fetchMock
-      .mockResolvedValueOnce(Response.json("verified"))
-      .mockResolvedValueOnce(Response.json({ code: "PGRST202", message: "no function" }, { status: 404 }));
-    const { res, body } = await call(jsonRequest(URL, { token: generateToken().token }));
-    expect(res.status).toBe(200);
-    expect(body).toEqual({ ok: true, status: "verified" });
-    expect(logs.text()).toContain("face_check_create_failed");
-    // Never retried: a lost response may have inserted.
-    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it.each([{}, { token: "" }, { token: "short" }, { token: "a".repeat(44) }, { token: 123 }])(

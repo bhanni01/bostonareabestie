@@ -9,15 +9,12 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "face:eval": "FACE_EVAL=1 vitest run tests/face-eval.test.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "next": "16.4.3",
-    "onnxruntime-node": "1.31.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "sharp": "0.35.5"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

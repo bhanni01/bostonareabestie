@@ -2,7 +2,6 @@ import { getClientIp } from "@/lib/server/client-ip";
 import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
 import { isJsonContentType, readJsonBody } from "@/lib/server/read-json";
 import { rateLimitKey, verifyLimiter } from "@/lib/server/rate-limit";
-import { startFaceCheck } from "@/lib/server/face-check";
 import { logServer, storeErrorFields, storeFailureStatus } from "@/lib/server/store";
 import { getVerificationStore, hashToken } from "@/lib/server/verification";
 import { isTokenShape, type VerifyStatus } from "@/lib/verify";
@@ -14,14 +13,11 @@ import { isTokenShape, type VerifyStatus } from "@/lib/verify";
 // 200 {ok:true, status} for every token outcome: verified | expired | used | invalid.
 // The status never says whose link it was. The token is hashed before it reaches the
 // store and is never logged.
-//
-// "verified" also carries faceToken when a face check could start (src/lib/server/face-check.ts).
-// It is the only credential for /photos and /selfie. The page keeps it in sessionStorage.
 
 const MAX_BYTES = 1024;
 
 type Reason = "invalid_json" | "too_large" | "unsupported_media_type" | "rate_limited" | "unavailable" | "server_error";
-type Body = { ok: true; status: VerifyStatus; faceToken?: string } | { ok: false; reason: Reason };
+type Body = { ok: true; status: VerifyStatus } | { ok: false; reason: Reason };
 
 function reply(status: number, body: Body, headers?: HeadersInit) {
   return jsonReply(status, body, headers);
@@ -77,9 +73,7 @@ export async function POST(request: Request) {
   }
 
   logServer("info", "verify_result", { status });
-  if (status !== "verified") return reply(200, { ok: true, status });
-  const faceToken = await startFaceCheck(tokenHash);
-  return reply(200, faceToken ? { ok: true, status, faceToken } : { ok: true, status });
+  return reply(200, { ok: true, status });
 }
 
 const notAllowed = methodNotAllowed("POST");

@@ -4,11 +4,9 @@
 import {
   availabilityOptions,
   chatCopy,
-  frequencyOptions,
   genderOptions,
   hangSizeOptions,
   lifeNowOptions,
-  plannerOptions,
   pronounOptions,
   socialBatteryOptions,
   tenureOptions,
@@ -19,13 +17,11 @@ import {
   MEET_OPTIONS,
   type Availability,
   type BestieType,
-  type Frequency,
   type Gender,
   type HangSize,
   type LifeNow,
   type Meet,
   type Neighborhood,
-  type Planner,
   type Pronouns,
   type SignupField,
   type SocialBattery,
@@ -51,8 +47,6 @@ export const STEP_IDS = [
   "hangSize",
   "socialBattery",
   "availability",
-  "frequency",
-  "planner",
   "phone",
   "icebreaker",
 ] as const;
@@ -77,8 +71,6 @@ const CHAPTER = {
   hangSize: "vibe",
   socialBattery: "vibe",
   availability: "plans",
-  frequency: "plans",
-  planner: "plans",
   phone: "last",
   icebreaker: "last",
 } as const satisfies Record<StepId, keyof typeof chatCopy.chapters>;
@@ -117,8 +109,6 @@ export type Answers = {
   hangSize?: HangSize;
   socialBattery?: SocialBattery;
   availability?: Availability[];
-  frequency?: Frequency;
-  planner?: Planner;
   /** Up to 10 digits, as typed. */
   phoneDigits?: string;
   smsConsent?: boolean;
@@ -250,14 +240,8 @@ export function botLines(step: StepId, a: Answers, first: boolean): string[] {
     case "availability":
       lines = l.availability;
       break;
-    case "frequency":
-      lines = l.frequency;
-      break;
-    case "planner":
-      lines = l.planner;
-      break;
     case "phone":
-      lines = l.phone(a.planner);
+      lines = l.phone;
       break;
     case "icebreaker":
       lines = l.icebreaker;
@@ -313,10 +297,6 @@ export function answerSummary(step: StepId, a: Answers): string {
       return labelOf(socialBatteryOptions, a.socialBattery);
     case "availability":
       return listWords(labelsOf(availabilityOptions, a.availability ?? []));
-    case "frequency":
-      return labelOf(frequencyOptions, a.frequency);
-    case "planner":
-      return labelOf(plannerOptions, a.planner);
     case "phone":
       return formatPhoneDigits(a.phoneDigits ?? "");
     case "icebreaker":
@@ -350,8 +330,6 @@ export function toPayload(a: Answers): Record<string, unknown> {
     hangSize: a.hangSize ?? "",
     socialBattery: a.socialBattery ?? "",
     availability: a.availability ?? [],
-    frequency: a.frequency ?? "",
-    planner: a.planner ?? "",
     icebreaker: a.icebreaker ?? "",
     smsConsent: a.smsConsent === true,
   };
@@ -377,8 +355,6 @@ const FIELD_STEP = {
   hangSize: "hangSize",
   socialBattery: "socialBattery",
   availability: "availability",
-  frequency: "frequency",
-  planner: "planner",
   phone: "phone",
   smsConsent: "phone",
   icebreaker: "icebreaker",

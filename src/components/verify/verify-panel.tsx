@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { verifyPage as copy } from "@/content/landing";
-import { rememberFaceToken } from "@/lib/face-check";
 import { isTokenShape, isVerifyStatus, type VerifyStatus } from "@/lib/verify";
 import { ResendForm } from "./resend-form";
 import { useHydrated } from "./use-hydrated";
@@ -12,8 +11,7 @@ type State =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "error"; message: string }
-  /** faceCheck: the server started a face check and its token is in sessionStorage. */
-  | { kind: "result"; status: VerifyStatus; faceCheck: boolean };
+  | { kind: "result"; status: VerifyStatus };
 
 const headingClass =
   "mt-3 text-center font-display text-[clamp(2.5rem,9vw,4.25rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-balance text-bestie-ink lowercase focus:outline-none";
@@ -42,7 +40,7 @@ function dropTokenFromUrl() {
 export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
   const hydrated = useHydrated();
   const [state, setState] = useState<State>(
-    hasToken ? { kind: "idle" } : { kind: "result", status: "invalid", faceCheck: false },
+    hasToken ? { kind: "idle" } : { kind: "result", status: "invalid" },
   );
   const busyRef = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -58,7 +56,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
     const token = new URLSearchParams(window.location.search).get("token");
     if (!isTokenShape(token)) {
       dropTokenFromUrl();
-      show({ kind: "result", status: "invalid", faceCheck: false });
+      show({ kind: "result", status: "invalid" });
       return;
     }
     busyRef.current = true;
@@ -77,12 +75,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
           : null;
       if (status) {
         dropTokenFromUrl();
-        const faceToken =
-          status === "verified" && body && typeof body === "object" && "faceToken" in body && isTokenShape(body.faceToken)
-            ? body.faceToken
-            : null;
-        if (faceToken) rememberFaceToken(faceToken);
-        show({ kind: "result", status, faceCheck: faceToken !== null });
+        show({ kind: "result", status });
       } else {
         // Errors keep focus on the button; the alert region announces them.
         setState({
@@ -114,18 +107,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
           {result.body}
         </p>
 
-        {verified && state.faceCheck ? (
-          <div className="glass-card mt-8 flex flex-col gap-4 rounded-[32px] p-5 sm:p-7">
-            <h2 className="font-bold text-bestie-ink">{copy.faceCheck.heading}</h2>
-            <p className="leading-relaxed text-bestie-ink-soft">{copy.faceCheck.body}</p>
-            <Link
-              href="/photos"
-              className="flex h-[52px] items-center justify-center rounded-[16px] bg-bestie-accent px-5 text-lg font-bold text-bestie-ink transition hover:bg-bestie-accent/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong motion-reduce:transition-none"
-            >
-              {copy.faceCheck.button}
-            </Link>
-          </div>
-        ) : verified ? (
+        {verified ? (
           <>
             <ol className="glass-card mt-8 flex flex-col gap-5 rounded-[32px] p-5 sm:p-7">
               {copy.nextSteps.map((step, i) => (

@@ -65,19 +65,6 @@ export const availabilityOptions = [
   { value: "varies", label: "it changes week to week" },
 ] as const;
 
-export const frequencyOptions = [
-  { value: "weekly", label: "every week" },
-  { value: "biweekly", label: "every couple weeks" },
-  { value: "monthly", label: "once a month" },
-  { value: "flexible", label: "whenever it works" },
-] as const;
-
-export const plannerOptions = [
-  { value: "planner", label: "i'm the planner" },
-  { value: "plus_one", label: "plus-one, i'll show up" },
-  { value: "both", label: "a bit of both" },
-] as const;
-
 /** Stored as the text itself in signups.saturday (free text, up to 280 characters). */
 export const saturdayOptions = [
   "farmers market, then the esplanade",
@@ -113,12 +100,6 @@ export const agePresets = [
   { label: "30s", min: 30, max: 39 },
   { label: "any age", min: 18, max: 60 },
 ] as const;
-
-const plannerReaction = {
-  planner: "love a planner. i'll pair you with people who always say yes",
-  plus_one: "no shame. i'll pair you with a planner",
-  both: "perfect, flexible is good",
-} as const;
 
 export const chatCopy = {
   title: "sign up",
@@ -184,10 +165,8 @@ export const chatCopy = {
     hangSize: ["one-on-one or a group hang?"],
     socialBattery: ["and your social battery?"],
     availability: ["ok, logistics", "when are you usually free? pick all that work"],
-    frequency: ["how often do you want to hang?"],
-    planner: ["be honest", "are you the planner or the plus-one?"],
-    phone: (planner: keyof typeof plannerReaction | undefined) => [
-      planner ? plannerReaction[planner] : "perfect",
+    phone: [
+      "perfect",
       "almost done. what's your number? that's where your intros land",
     ],
     icebreaker: [
@@ -197,7 +176,7 @@ export const chatCopy = {
     done: (name: string, email: string) => [
       `that's everything, ${name}!`,
       `i just emailed a link to ${email}. tap it within ${VERIFY_TTL_MINUTES} minutes to confirm it's you`,
-      "then add a few photos and take a quick selfie so we know they're you. your first intro lands on a wednesday",
+      "then you're in. your first intro lands on a wednesday",
     ],
   },
 
@@ -237,8 +216,6 @@ export const chatCopy = {
     hangSize: "hang size",
     socialBattery: "social battery",
     availability: "when you're free",
-    frequency: "how often",
-    planner: "planner or plus-one",
   },
 
   ages: {

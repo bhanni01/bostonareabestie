@@ -1,14 +1,12 @@
 // All landing-page copy. Components render this; they should not hardcode strings.
 
-import { site } from "@/config/site";
-import { MAX_PHOTOS } from "@/lib/face-check";
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
 export const hero = {
   kicker: "boston area bestie",
   headline: "find your bestie in boston",
   pitch:
-    "our ai agent introduces you to verified friends every wednesday. work or school email + selfie verified, so everyone here is real.",
+    "our ai agent introduces you to verified friends every wednesday. every email is verified, so everyone here is real.",
   microcopy: "free · 18+ · friends only",
 } as const;
 
@@ -41,7 +39,7 @@ export const howItWorks = {
   steps: [
     {
       title: "sign up with your work or school email",
-      body: "it's how we know you're real. confirm it from the link we email you, then add a few photos and take a quick live selfie so we know they're you.",
+      body: "it's how we know you're real. confirm it from the one link we email you. that's it.",
     },
     {
       title: "tell us what kind of friend you want",
@@ -68,10 +66,6 @@ export const faq = {
     {
       q: "why do you need my work email?",
       a: "signing up with your work email is how we keep everyone here real. we email you one link to confirm it's yours, and we never email your coworkers. students can use their school email.",
-    },
-    {
-      q: "what's the selfie check?",
-      a: "right after you confirm your email, you add 1 to 3 photos of yourself and take a quick live selfie, turning your head when we ask. we compare the selfie with your photos to make sure they're really you, and if it's a close call, a real person on our team takes a look. we never store a face template, and we only keep a selfie while a person reviews it, never more than 30 days.",
     },
     {
       q: "is this a dating app?",
@@ -194,10 +188,6 @@ export const welcomePage = {
       body: `open the email from boston area bestie and tap “confirm my email”. the link works once and expires in ${VERIFY_TTL_MINUTES} minutes.`,
     },
     {
-      title: "add photos and a selfie",
-      body: "right after you confirm, add a few photos of yourself and take a quick live selfie. it takes about a minute.",
-    },
-    {
       title: "bestie wednesday",
       body: "intros go out by text on wednesdays, to someone who'd pick you too.",
     },
@@ -252,23 +242,12 @@ export const verifyPage = {
       body: "it may be missing a piece. open the link straight from the email, or get a new one below.",
     },
   },
-  // Shown only when the email is confirmed but the face check couldn't start (see faceCheck below).
   nextSteps: [
-    {
-      title: "your photo check",
-      body: `we couldn't start your photo and selfie check just now. email ${site.legal.email} and we'll get you set up.`,
-    },
     {
       title: "intros on wednesdays",
       body: "every wednesday we text you an intro to a verified friend who'd pick you too.",
     },
   ],
-  // Shown instead of nextSteps when POST /api/verify started a face check.
-  faceCheck: {
-    heading: "one more step: show us it's you",
-    body: `add 1 to ${MAX_PHOTOS} photos of yourself, then a quick live selfie so we know they're really you. about a minute.`,
-    button: "add my photos",
-  },
   resendHeading: "send me a new link",
   errors: {
     rateLimited: "whoa, that's a lot of taps. give it a minute, then try again.",

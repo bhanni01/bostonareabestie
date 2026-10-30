@@ -18,8 +18,6 @@ export const chatAnswers = () => ({
   hangSize: "small_group",
   socialBattery: "middle",
   availability: ["weekday_evenings", "weekend_mornings"],
-  frequency: "biweekly",
-  planner: "both",
   icebreaker: "",
 });
 
