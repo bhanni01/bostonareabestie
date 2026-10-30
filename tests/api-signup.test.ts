@@ -47,6 +47,7 @@ const REQUIRED = [
   "interests",
   "meet",
   "neighborhood",
+  "openToOtherStages",
   "phone",
   "pronouns",
   "smsConsent",
@@ -104,9 +105,32 @@ describe("POST /api/signup", () => {
     expectNoPii(text);
   });
 
+  it("saves the life stage a work email implies, ignoring the client's", async () => {
+    const { res } = await call(jsonRequest(URL, { ...valid(), lifeStage: "other", openToOtherStages: false }));
+    expect(res.status).toBe(200);
+    expect(saveSignup.mock.calls[0]?.[0]).toMatchObject({
+      emailKind: "work",
+      lifeStage: "professional",
+      openToOtherStages: false,
+    });
+  });
+
+  it("accepts a personal inbox with the life stage it picked", async () => {
+    const { res } = await call(jsonRequest(URL, { ...valid(), email: "jordan@gmail.com", lifeStage: "other" }));
+    expect(res.status).toBe(200);
+    expect(saveSignup.mock.calls[0]?.[0]).toMatchObject({
+      email: "jordan@gmail.com",
+      emailKind: "personal",
+      lifeStage: "other",
+      openToOtherStages: true,
+    });
+  });
+
   it.each([
     ["firstName", { firstName: "" }],
-    ["email", { email: "jordan@gmail.com" }],
+    ["lifeStage", { email: "jordan@gmail.com", lifeStage: "" }],
+    ["lifeStage", { email: "jordan@harvard.edu", lifeStage: "other" }],
+    ["openToOtherStages", { openToOtherStages: "yes" }],
     ["email", { email: "nope@" }],
     ["phone", { phone: "555-0100" }],
     ["phone", { phone: "" }],

@@ -1,9 +1,9 @@
 # Boston Area Bestie
 
-Landing page and signup funnel for a friend-matching service in Boston. A visitor enters a work or
-school email on `/`, lands on `/signup` with the email prefilled, fills in a short profile, and ends
-on `/welcome`, which asks them to confirm the email from a link we send. Consumer inboxes (gmail,
-yahoo, outlook and friends) are turned away.
+Landing page and signup funnel for a friend-matching service in Boston. A visitor enters an email on
+`/`, lands on `/signup` with the email prefilled, fills in a short profile, and ends on `/welcome`,
+which asks them to confirm the email from a link we send. Any valid email works, gmail included.
+The form encourages a work or school email because it gives us more context for matching.
 
 Built with Next.js 16.4 (App Router, Turbopack, Cache Components), React 19.3, TypeScript 5.9 strict
 and Tailwind CSS 4.3. No runtime dependencies beyond Next and React: validation, rate limiting and
@@ -210,7 +210,7 @@ src/
   content/legal.ts         terms, privacy and cookie policies rendered by legal/[doc]
   content/email.ts         verification email copy
   lib/
-    email.ts               checkWorkEmail, detectSchool (shared by forms and routes)
+    email.ts               checkEmail, emailKind, detectSchool (shared by forms and routes)
     signup-schema.ts       validateSignup, phone normalization (shared)
     text.ts                cleanText, charLength, truncate (code points, shared)
     honeypot.ts            HONEYPOT_FIELD ("bestie_hp"), isHoneypotHit (shared)

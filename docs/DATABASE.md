@@ -65,9 +65,11 @@ alter table public.signups enable row level security;
 `neighborhood` and `bestie_types` are validated in the app against
 `src/content/landing.ts`, not in SQL, so copy edits don't need a migration.
 
-This is the original table. A new project runs it, then the two migrations in order:
-[`002_email_verification.sql`](migrations/002_email_verification.sql) and
-[`003_chat_signup.sql`](migrations/003_chat_signup.sql) (see "Migration: chat signup answers").
+This is the original table. A new project runs it, then the migrations in order:
+[`002_email_verification.sql`](migrations/002_email_verification.sql),
+[`003_chat_signup.sql`](migrations/003_chat_signup.sql) (see "Migration: chat signup answers"),
+[`005_gender_age.sql`](migrations/005_gender_age.sql) and
+[`006_life_stage.sql`](migrations/006_life_stage.sql) (see "Migration: life stage").
 
 ### App validation vs. the CHECKs
 
@@ -86,6 +88,9 @@ The API must never accept a row that a CHECK rejects (that would surface as a 50
 | `birth_date` | `>= 1900-01-01` | `YYYY-MM-DD`, a real calendar date, age 18..120 on the day (UTC) |
 | `travel`, `tenure`, `hang_size`, `social_battery`, `frequency`, `planner` | one of the stored keys | the same keys (`src/content/signup.ts`) |
 | `life_now`, `availability` | `<@` the stored keys | deduped subset of the same keys; `availability` needs at least 1, `life_now` may be empty |
+| `email_kind` | one of `school`, `work`, `personal` | set by the server from the email's domain (`checkEmail` in `src/lib/email.ts`), never taken from the client |
+| `life_stage` | one of `student`, `professional`, `other` | work email: forced to `professional`; school email: `student` or `professional`; personal email: any of the three (`lifeStageOptionsFor`) |
+| `open_to_other_stages` | boolean | must be a JSON boolean |
 | `age_min`, `age_max` | each 18..60, `age_min < age_max` | integers 18..60, min < max (60 means "60+") |
 | `interests` | `cardinality <= 20` | 3..20 after dedupe; each cleaned, lowercased, needs a letter or digit, <= 32 **code points** |
 | `icebreaker` | `char_length <= 140` | cleaned, single line, <= 140 **code points**, may be empty |
@@ -105,7 +110,7 @@ X-Bestie-Timestamp: 1761350400
 X-Bestie-Signature: sha256=<hex>   # only when SIGNUP_WEBHOOK_SECRET is set
 
 {"type":"lead","data":{"email":"…","domain":"…","referrer":null,"attribution":{},"userAgent":"…","createdAt":"…"}}
-{"type":"signup","data":{"firstName":"…","email":"…","phone":"+16175550123","birthDate":"1996-04-12","meet":"everyone","neighborhood":"cambridge","travel":"transit","tenure":"2_to_5","lifeNow":["new_job"],"ageMin":24,"ageMax":34,"bestieTypes":["coffee & brunch ☕"],"interests":["red sox","pickleball","dogs"],"saturday":"…","hangSize":"small_group","socialBattery":"middle","availability":["weekday_evenings"],"frequency":"biweekly","planner":"both","icebreaker":"","ageConfirmed":true,"smsConsent":true,"attribution":{},"domain":"…","userAgent":"…","createdAt":"…"}}
+{"type":"signup","data":{"firstName":"…","email":"…","phone":"+16175550123","birthDate":"1996-04-12","emailKind":"work","lifeStage":"professional","openToOtherStages":true,"meet":"everyone","neighborhood":"cambridge","travel":"transit","tenure":"2_to_5","lifeNow":["new_job"],"ageMin":24,"ageMax":34,"bestieTypes":["coffee & brunch ☕"],"interests":["red sox","pickleball","dogs"],"saturday":"…","hangSize":"small_group","socialBattery":"middle","availability":["weekday_evenings"],"frequency":"biweekly","planner":"both","icebreaker":"","ageConfirmed":true,"smsConsent":true,"attribution":{},"domain":"…","userAgent":"…","createdAt":"…"}}
 ```
 
 Verify with `HMAC_SHA256(secret, "<X-Bestie-Timestamp>.<raw body>")`, compare in
@@ -538,6 +543,25 @@ notify pgrst, 'reload schema';
    can POST their address to `/api/verify/resend`), or accept that the privacy policy now says
    unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
    (Production) and redeploy.
+
+## Migration: life stage
+
+Any email can sign up now, gmail included. The server stores what kind it is in `email_kind`
+(`school` for .edu, `personal` for a known personal inbox, `work` for the rest). SQL:
+[`docs/migrations/006_life_stage.sql`](migrations/006_life_stage.sql). Run it **before** the
+deploy that accepts any email, or signups fail with `PGRST204`.
+
+- `life_stage`: a work email is `professional` and the chat skips the question. A school email
+  is asked "student or work there?" with two choices, `student` or `professional`, since .edu
+  covers staff and faculty too. A personal email gets all three: `student`, `professional`,
+  `other` (a career break, caregiving, retired).
+- `open_to_other_stages`: everyone answers "would you also meet people at a different stage?",
+  worded for their own stage. `true` means open to anyone.
+
+The file recreates `signups_with_age` with the same definition so the view shows the new
+columns. Rows from before it ran leave all three empty. To match only people who'd meet each
+other, pair two rows with the same `life_stage`, or two rows that both have
+`open_to_other_stages = true`.
 
 ## Migration: gender, pronouns and age
 

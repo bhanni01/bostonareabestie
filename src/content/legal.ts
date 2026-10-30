@@ -67,7 +67,7 @@ const terms: LegalDoc = {
       id: "account",
       heading: "3. your account and email check",
       blocks: [
-        `You sign up with a work or school email address, and you must confirm that you control it: we email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. Using a work or school address does not mean your employer or school is connected to us, and we never contact them. You agree to:`,
+        `You sign up with an email address, and you must confirm that you control it. Any email address works, including a personal one; a work or school address gives us more context for introductions, but it is not required. We email you a link that works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it, and you can ask for a new one. We only introduce members who have confirmed their email, and we delete sign-ups that are not confirmed within 7 days. Using a work or school address does not mean your employer or school is connected to us, and we never contact them. You agree to:`,
         {
           list: [
             "give accurate, current and complete information, and keep it up to date by emailing " + email + " from the address you signed up with (filling in the sign-up form again does not change a profile you already created);",
@@ -271,7 +271,8 @@ const privacy: LegalDoc = {
         "Information you give us:",
         {
           list: [
-            "Email address: your work or school email, used to confirm you are a real person and to contact you about your account. We never email your coworkers or classmates.",
+            "Email address: any email address you choose, used to confirm you are a real person and to contact you about your account. We also note whether it is a school (.edu), work or personal address, and use that for matching. We never email your coworkers or classmates.",
+            "Life stage: where you are in life and whether you are open to meeting people at a different stage, used for matching. If you sign up with a school email, we ask whether you are a student or a working professional. If you sign up with a personal email, we ask whether you are in college, a working professional or something else. If you sign up with a work email, we treat you as a working professional and do not ask.",
             "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used.",
             "Mobile phone number: used to text you introductions and account messages.",
             "First name: shown to members you are introduced to.",

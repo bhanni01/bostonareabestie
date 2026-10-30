@@ -188,6 +188,10 @@ function signupRow(s: Signup) {
     // docs/migrations/005_gender_age.sql
     gender: s.gender,
     pronouns: s.pronouns,
+    // docs/migrations/006_life_stage.sql
+    email_kind: s.emailKind,
+    life_stage: s.lifeStage,
+    open_to_other_stages: s.openToOtherStages,
     travel: s.travel,
     tenure: s.tenure,
     life_now: s.lifeNow,

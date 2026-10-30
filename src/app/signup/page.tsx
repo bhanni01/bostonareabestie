@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { site } from "@/config/site";
 import { signupPage } from "@/content/landing";
 import { chatCopy } from "@/content/signup";
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail } from "@/lib/email";
 import { hanken } from "../fonts";
 import { ChatSignup } from "./chat-signup";
 
@@ -54,7 +54,7 @@ export default function SignupPage({ searchParams }: { searchParams: SearchParam
 async function ChatWithEmail({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).email;
   const value = Array.isArray(raw) ? raw[0] : raw;
-  const check = checkWorkEmail(value ?? "");
+  const check = checkEmail(value ?? "");
   return <ChatSignup initialEmail={check.ok ? check.email : ""} />;
 }
 

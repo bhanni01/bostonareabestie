@@ -6,7 +6,7 @@ import { site } from "@/config/site";
 import { emailFormCopy } from "@/content/landing";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
-import { checkWorkEmail, detectSchool } from "@/lib/email";
+import { checkEmail, detectSchool } from "@/lib/email";
 import { useKeyboardLift } from "./use-keyboard-lift";
 
 type Placement = "hero" | "bottom";
@@ -31,6 +31,7 @@ function buildSignupUrl(email: string): string {
 export function EmailForm({ placement }: { placement: Placement }) {
   const inputId = `${placement}-email`;
   const errorId = `${placement}-email-error`;
+  const hintId = `${placement}-email-hint`;
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -62,13 +63,9 @@ export function EmailForm({ placement }: { placement: Placement }) {
     e.preventDefault();
     if (submittingRef.current) return;
 
-    const result = checkWorkEmail(inputRef.current?.value ?? "");
+    const result = checkEmail(inputRef.current?.value ?? "");
     if (!result.ok) {
-      setError(
-        result.reason === "consumer_domain"
-          ? emailFormCopy.nonWorkError
-          : emailFormCopy.malformedError,
-      );
+      setError(emailFormCopy.malformedError);
       inputRef.current?.focus();
       return;
     }
@@ -77,10 +74,11 @@ export function EmailForm({ placement }: { placement: Placement }) {
     setSubmitting(true);
     setError(null);
 
-    const { email, domain } = result;
+    const { email, domain, kind } = result;
     track("landing_email_submitted", {
       placement,
       email_domain: domain,
+      email_kind: kind,
       school: detectSchool(domain),
     });
 
@@ -147,10 +145,14 @@ export function EmailForm({ placement }: { placement: Placement }) {
               placeholder={emailFormCopy.placeholder}
               aria-label={emailFormCopy.inputLabel}
               aria-invalid={error ? true : undefined}
-              aria-describedby={errorId}
+              aria-describedby={`${hintId} ${errorId}`}
               className="h-full w-full min-w-0 bg-transparent px-4 text-center text-[16px] text-bestie-ink placeholder:text-bestie-ink-soft focus:outline-none"
             />
           </div>
+
+          <p id={hintId} className="mt-2 px-2 text-center text-xs text-bestie-ink-soft">
+            {emailFormCopy.hint}
+          </p>
 
           {/* Honeypot: real people never see or fill this. Not "company": browsers autofill that. */}
           <input

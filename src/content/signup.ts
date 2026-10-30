@@ -21,6 +21,24 @@ export const pronounOptions = [
   { value: "name_only", label: "just use my name" },
 ] as const;
 
+/**
+ * Asked for school (.edu) and personal emails. A work email means "professional", so those
+ * people skip it. A .edu inbox can be a student's or staff's, so it only gets the first two
+ * (lifeStageOptionsFor in src/lib/signup-schema.ts). Values match
+ * docs/migrations/006_life_stage.sql.
+ */
+export const lifeStageOptions = [
+  { value: "student", label: "in college or grad school" },
+  { value: "professional", label: "working professional" },
+  { value: "other", label: "something else, like a break or retired" },
+] as const;
+
+/** Stored as a boolean in signups.open_to_other_stages: "yes" is true. */
+export const openToOtherStagesOptions = [
+  { value: "yes", label: "yes, i'm open to anyone" },
+  { value: "no", label: "i'd rather meet people like me" },
+] as const;
+
 export const travelOptions = [
   { value: "neighborhood", label: "my neighborhood only" },
   { value: "transit", label: "anywhere on the T" },
@@ -138,7 +156,7 @@ export const chatCopy = {
       "hey! i'm bestie",
       "every wednesday i text you an intro to someone in boston who'd make a great friend",
     ],
-    email: ["a few quick q's first, mostly taps", "what's your work or school email? it's how we keep everyone real"],
+    email: ["a few quick q's first, mostly taps", "what's your email? work or school works best, it helps me match you"],
     firstNameFirst: ["a few quick q's first, mostly taps. what should i call you?"],
     firstNameAfterEmail: ["got it. and what should i call you?"],
     birthday: (name: string) => [
@@ -147,6 +165,10 @@ export const chatCopy = {
     ],
     gender: ["how do you identify? it helps us make intros mutual"],
     pronouns: ["and what pronouns should i use when i introduce you?"],
+    lifeStage: {
+      school: ["that's a school email. are you a student there, or do you work there?"],
+      personal: ["what's your day-to-day like right now?"],
+    },
     neighborhood: ["and where do you live?"],
     travel: (neighborhood: string) => [
       neighborhood === "not in boston yet" ? "no stress, i'll hold your spot" : `${neighborhood}, nice`,
@@ -159,6 +181,11 @@ export const chatCopy = {
     ],
     meet: ["ok, now the fun part", "who do you want to meet?"],
     ageRange: ["intros are always mutual, so they'll pick you too", "what ages should they be?"],
+    openToOtherStages: {
+      student: ["would you also meet people who aren't in college?"],
+      professional: ["would you also meet people who aren't working professionals, like students?"],
+      other: ["would you meet students and working professionals too?"],
+    },
     bestieTypes: ["what kind of bestie are you after? pick up to 5"],
     interests: ["and what are you into? pick at least 3"],
     saturday: ["love that", "describe your perfect saturday"],
@@ -188,7 +215,7 @@ export const chatCopy = {
   },
 
   fields: {
-    email: { label: "work or school email", placeholder: "you@work.com or you@school.edu" },
+    email: { label: "your email", placeholder: "you@email.com" },
     firstName: { label: "your first name", placeholder: "first name" },
     birthday: { label: "your birthday", placeholder: "MM / DD / YYYY" },
     phone: { label: "mobile number", placeholder: "(617) 555-0123" },
@@ -205,6 +232,8 @@ export const chatCopy = {
   groups: {
     gender: "gender",
     pronouns: "pronouns",
+    lifeStage: "your day-to-day",
+    openToOtherStages: "open to other stages",
     neighborhood: "neighborhoods",
     travel: "how far you'd go",
     tenure: "time in boston",

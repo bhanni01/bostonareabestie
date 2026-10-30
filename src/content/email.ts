@@ -6,7 +6,7 @@ export const verifyEmailCopy = {
   subject: "confirm your email for boston area bestie",
   preheader: `tap the button to confirm your email. the link expires in ${VERIFY_TTL_MINUTES} minutes.`,
   heading: "confirm your email",
-  body: "tap the button to confirm this is your work or school email. it's how we keep everyone here real.",
+  body: "tap the button to confirm this is your email. it's how we keep everyone here real.",
   button: "confirm my email",
   expiry: `the link expires in ${VERIFY_TTL_MINUTES} minutes and works once.`,
   fallback: "button not working? copy this link into your browser:",

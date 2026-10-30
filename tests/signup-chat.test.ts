@@ -12,6 +12,7 @@ import {
   doneLines,
   formatBirthDigits,
   formatPhoneDigits,
+  lifeStageOf,
   listWords,
   phoneDigitsFrom,
   STEP_IDS,
@@ -30,6 +31,7 @@ const full = (): Answers => ({
   birthDigits: "04121996",
   gender: "man",
   pronouns: "he_they",
+  lifeStage: "professional", // a work email skips the question; set so every step reads back
   neighborhood: "cambridge",
   travel: "transit",
   tenure: "2_to_5",
@@ -37,6 +39,7 @@ const full = (): Answers => ({
   meet: "everyone",
   ageMin: 24,
   ageMax: 34,
+  openToOtherStages: true,
   bestieTypes: [bestieTypes.items[0], bestieTypes.items[6]],
   interests: ["red sox", "live music", "pickleball"],
   saturday: "sunrise hike at middlesex fells",
@@ -52,9 +55,41 @@ describe("steps", () => {
   it("asks for email only when the landing form didn't hand one over", () => {
     expect(stepsFor(false)).toEqual(STEP_IDS);
     expect(stepsFor(false)[0]).toBe("email");
-    expect(stepsFor(true)).not.toContain("email");
-    expect(stepsFor(true)[0]).toBe("firstName");
-    expect(stepsFor(true)).toHaveLength(STEP_IDS.length - 1);
+    expect(stepsFor(true, "sam@gmail.com")).not.toContain("email");
+    expect(stepsFor(true, "sam@gmail.com")[0]).toBe("firstName");
+    expect(stepsFor(true, "sam@gmail.com")).toHaveLength(STEP_IDS.length - 1);
+  });
+
+  it.each([
+    ["sam@acme.io", false],
+    ["sam@gmail.com", true],
+    ["sam@bu.edu", true],
+    ["sam@cs.mit.edu", true],
+    [undefined, true], // no email yet: count it in so progress never runs back
+    ["nope@", true],
+  ])("with %j the life stage question is asked: %s", (email, asked) => {
+    expect(stepsFor(false, email).includes("lifeStage")).toBe(asked);
+    expect(stepsFor(true, email).includes("lifeStage")).toBe(asked);
+  });
+
+  it("asks the life stage right after pronouns and openness right after the age range", () => {
+    const s = stepsFor(true, "sam@gmail.com");
+    expect(s[s.indexOf("pronouns") + 1]).toBe("lifeStage");
+    expect(s[s.indexOf("ageRange") + 1]).toBe("openToOtherStages");
+    expect(stepsFor(true, "sam@acme.io")).toContain("openToOtherStages");
+  });
+
+  it("the list follows an email typed in the chat, without moving earlier steps", () => {
+    const before = stepsFor(false, "sam@gmail.com");
+    const after = stepsFor(false, "sam@acme.io");
+    expect(after).toHaveLength(before.length - 1);
+    expect(after.slice(0, after.indexOf("pronouns") + 1)).toEqual(before.slice(0, before.indexOf("pronouns") + 1));
+  });
+
+  it("life stage and openness reopen their own questions", () => {
+    expect(stepForField("lifeStage")).toBe("lifeStage");
+    expect(stepForField("openToOtherStages")).toBe("openToOtherStages");
+    expect(stepForField("emailKind")).toBe("email");
   });
 
   it("ends with the optional question, which carries the terms assent", () => {
@@ -185,12 +220,44 @@ describe("botLines", () => {
     expect(botLines("lifeNow", { tenure: "local" }, false)[0]).toBe("got it");
   });
 
+  it("asks a school email whether they study or work there", () => {
+    expect(botLines("lifeStage", { email: "sam@bu.edu" }, false)).toEqual(chatCopy.lines.lifeStage.school);
+    expect(botLines("lifeStage", { email: "sam@gmail.com" }, false)).toEqual([
+      "what's your day-to-day like right now?",
+    ]);
+  });
+
+  it.each([
+    [{ email: "sam@acme.io" }, "would you also meet people who aren't working professionals, like students?"],
+    [{ email: "sam@acme.io", lifeStage: "student" }, "would you also meet people who aren't working professionals, like students?"],
+    [{ email: "sam@bu.edu", lifeStage: "student" }, "would you also meet people who aren't in college?"],
+    [{ email: "sam@bu.edu", lifeStage: "professional" }, "would you also meet people who aren't working professionals, like students?"],
+    [{ email: "sam@bu.edu", lifeStage: "other" }, "would you meet students and working professionals too?"],
+    [{ email: "sam@gmail.com", lifeStage: "student" }, "would you also meet people who aren't in college?"],
+    [{ email: "sam@gmail.com", lifeStage: "other" }, "would you meet students and working professionals too?"],
+  ] as const)("words openness by stage for %j", (a, line) => {
+    expect(botLines("openToOtherStages", a, false)).toEqual([line]);
+  });
+
   it("every question ends on something to answer", () => {
     for (const s of STEP_IDS) {
       const lines = botLines(s, full(), false);
       expect(lines.length).toBeGreaterThan(0);
       for (const l of lines) expect(l.trim()).not.toBe("");
     }
+  });
+});
+
+describe("lifeStageOf", () => {
+  it.each([
+    [{ email: "sam@acme.io", lifeStage: "other" }, "professional"],
+    [{ email: "sam@bu.edu", lifeStage: "student" }, "student"],
+    [{ email: "sam@bu.edu", lifeStage: "other" }, null], // not a choice for .edu
+    [{ email: "sam@gmail.com", lifeStage: "other" }, "other"],
+    [{ email: "sam@gmail.com" }, null],
+    [{}, null],
+  ] as const)("%j is %j", (a, stage) => {
+    expect(lifeStageOf(a)).toBe(stage);
   });
 });
 
@@ -206,7 +273,9 @@ describe("answerSummary", () => {
     ["travel", "anywhere on the T"],
     ["tenure", "2–5 years"],
     ["lifeNow", "new job"],
+    ["lifeStage", "working professional"],
     ["meet", "everyone"],
+    ["openToOtherStages", "yes, i'm open to anyone"],
     ["ageRange", "24 to 34"],
     ["interests", "red sox, live music and pickleball"],
     ["availability", "weekday evenings and weekend mornings"],
@@ -255,6 +324,31 @@ describe("toPayload", () => {
     const r = validateSignup(toPayload(rest), TODAY);
     expect(r.ok).toBe(false);
     expect(!r.ok && Object.keys(r.errors)).toEqual(["hangSize"]);
+  });
+
+  it("round-trips the life stage and openness for each email kind", () => {
+    const cases = [
+      [{ email: "sam@acme.io", lifeStage: undefined, openToOtherStages: false }, "work", "professional"],
+      [{ email: "sam@acme.io", lifeStage: "student", openToOtherStages: false }, "work", "professional"],
+      [{ email: "sam@bu.edu", lifeStage: "student", openToOtherStages: false }, "school", "student"],
+      [{ email: "sam@bu.edu", lifeStage: "professional", openToOtherStages: false }, "school", "professional"],
+      [{ email: "sam@gmail.com", lifeStage: "other", openToOtherStages: false }, "personal", "other"],
+    ] as const;
+    for (const [patch, kind, stage] of cases) {
+      const r = validateSignup(toPayload({ ...full(), ...patch }), TODAY);
+      expect(r.ok && [r.data.emailKind, r.data.lifeStage, r.data.openToOtherStages]).toEqual([kind, stage, false]);
+    }
+  });
+
+  it("a personal or school email without a life stage reopens that question", () => {
+    for (const email of ["sam@gmail.com", "sam@bu.edu"]) {
+      const r = validateSignup(toPayload({ ...full(), email, lifeStage: undefined }), TODAY);
+      expect(!r.ok && Object.keys(r.errors)).toEqual(["lifeStage"]);
+    }
+  });
+
+  it("never sends an openness answer it didn't get", () => {
+    expect(toPayload({ ...full(), openToOtherStages: undefined }).openToOtherStages).toBeNull();
   });
 
   it("never sends consent it didn't get", () => {

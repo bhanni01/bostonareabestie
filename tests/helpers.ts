@@ -9,6 +9,9 @@ export const chatAnswers = () => ({
   birthDate: "1996-04-12",
   gender: "woman",
   pronouns: "she_her",
+  // Ignored for a work email (lifeStage becomes "professional"), required for the others.
+  lifeStage: "student",
+  openToOtherStages: true,
   travel: "transit",
   tenure: "2_to_5",
   lifeNow: ["new_job"],

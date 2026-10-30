@@ -1,4 +1,4 @@
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail } from "@/lib/email";
 import { isHoneypotHit } from "@/lib/honeypot";
 import { getClientIp } from "@/lib/server/client-ip";
 import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
@@ -22,7 +22,6 @@ const MAX_BYTES = 4 * 1024;
 type Reason =
   | "empty"
   | "malformed"
-  | "consumer_domain"
   | "invalid_json"
   | "too_large"
   | "unsupported_media_type"
@@ -67,7 +66,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const email = checkWorkEmail(typeof body.email === "string" ? body.email : "");
+  const email = checkEmail(typeof body.email === "string" ? body.email : "");
   if (!email.ok) return reply(400, { ok: false, reason: email.reason });
 
   const referrerText = typeof body.referrer === "string" ? truncate(cleanText(body.referrer), 500) : "";
@@ -90,6 +89,7 @@ export async function POST(request: Request) {
     const status = storeFailureStatus(err);
     logServer("error", "enroll_save_failed", {
       domain: email.domain,
+      kind: email.kind,
       ...storeErrorFields(err),
     });
     return status === 503
@@ -98,7 +98,10 @@ export async function POST(request: Request) {
   }
 
   // Same response for new and existing emails: no enumeration.
-  logServer("info", created === false ? "lead_duplicate" : "enroll_saved", { domain: email.domain });
+  logServer("info", created === false ? "lead_duplicate" : "enroll_saved", {
+    domain: email.domain,
+    kind: email.kind,
+  });
   return reply(200, { ok: true });
 }
 

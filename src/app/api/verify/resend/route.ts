@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail } from "@/lib/email";
 import { isHoneypotHit } from "@/lib/honeypot";
 import { getClientIp } from "@/lib/server/client-ip";
 import { methodNotAllowed, reply as jsonReply } from "@/lib/server/http";
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const check = checkWorkEmail(typeof body.email === "string" ? body.email : "");
+  const check = checkEmail(typeof body.email === "string" ? body.email : "");
   if (!check.ok) {
     logServer("info", "resend_invalid_email", { reason: check.reason });
     return reply(200, { ok: true });

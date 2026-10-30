@@ -7,12 +7,17 @@ import {
   genderOptions,
   hangSizeOptions,
   lifeNowOptions,
+  lifeStageOptions,
+  openToOtherStagesOptions,
   pronounOptions,
   socialBatteryOptions,
   tenureOptions,
   travelOptions,
 } from "@/content/signup";
+import { checkEmail, type EmailKind } from "@/lib/email";
 import {
+  inferredLifeStage,
+  lifeStageOptionsFor,
   LIMITS,
   MEET_OPTIONS,
   type Availability,
@@ -20,6 +25,7 @@ import {
   type Gender,
   type HangSize,
   type LifeNow,
+  type LifeStage,
   type Meet,
   type Neighborhood,
   type Pronouns,
@@ -35,12 +41,14 @@ export const STEP_IDS = [
   "birthday",
   "gender",
   "pronouns",
+  "lifeStage",
   "neighborhood",
   "travel",
   "tenure",
   "lifeNow",
   "meet",
   "ageRange",
+  "openToOtherStages",
   "bestieTypes",
   "interests",
   "saturday",
@@ -59,12 +67,14 @@ const CHAPTER = {
   birthday: "you",
   gender: "you",
   pronouns: "you",
+  lifeStage: "you",
   neighborhood: "spot",
   travel: "spot",
   tenure: "spot",
   lifeNow: "spot",
   meet: "people",
   ageRange: "people",
+  openToOtherStages: "people",
   bestieTypes: "people",
   interests: "vibe",
   saturday: "vibe",
@@ -82,9 +92,33 @@ export function chapterOf(step: StepId): string {
   return chatCopy.chapters[CHAPTER[step]];
 }
 
-/** The email step is skipped when the landing form already handed us a valid address. */
-export function stepsFor(emailKnown: boolean): readonly StepId[] {
-  return emailKnown ? STEP_IDS.filter((s) => s !== "email") : STEP_IDS;
+/** The kind of the email answered so far, or null before there is a valid one. */
+export function emailKindOf(a: Answers): EmailKind | null {
+  const r = checkEmail(a.email ?? "");
+  return r.ok ? r.kind : null;
+}
+
+/**
+ * The questions for this person, in order. The email step is skipped when the landing form
+ * already handed us a valid address. The life stage step is skipped for a work email, which
+ * answers it. Until there is an email we count it in, so the progress bar never runs back.
+ */
+export function stepsFor(emailKnown: boolean, email?: string): readonly StepId[] {
+  const kind = emailKindOf({ email });
+  return STEP_IDS.filter((s) => {
+    if (s === "email") return !emailKnown;
+    if (s === "lifeStage") return kind === null || inferredLifeStage(kind) === null;
+    return true;
+  });
+}
+
+/** Their life stage: inferred from a work email, else what they picked (if it fits the email). */
+export function lifeStageOf(a: Answers): LifeStage | null {
+  const kind = emailKindOf(a);
+  if (!kind) return null;
+  const inferred = inferredLifeStage(kind);
+  if (inferred) return inferred;
+  return lifeStageOptionsFor(kind).find((o) => o.value === a.lifeStage)?.value ?? null;
 }
 
 export type Answers = {
@@ -94,6 +128,8 @@ export type Answers = {
   birthDigits?: string;
   gender?: Gender;
   pronouns?: Pronouns;
+  /** Only asked for school and personal emails. A work email means "professional". */
+  lifeStage?: LifeStage;
   neighborhood?: Neighborhood;
   travel?: Travel;
   tenure?: Tenure;
@@ -102,6 +138,7 @@ export type Answers = {
   meet?: Meet;
   ageMin?: number;
   ageMax?: number;
+  openToOtherStages?: boolean;
   bestieTypes?: BestieType[];
   interests?: string[];
   /** Empty means skipped. */
@@ -204,6 +241,9 @@ export function botLines(step: StepId, a: Answers, first: boolean): string[] {
     case "pronouns":
       lines = l.pronouns;
       break;
+    case "lifeStage":
+      lines = emailKindOf(a) === "school" ? l.lifeStage.school : l.lifeStage.personal;
+      break;
     case "neighborhood":
       lines = l.neighborhood;
       break;
@@ -221,6 +261,10 @@ export function botLines(step: StepId, a: Answers, first: boolean): string[] {
       break;
     case "ageRange":
       lines = l.ageRange;
+      break;
+    case "openToOtherStages":
+      // "other" is worded to fit anyone, so it covers the case with no stage yet.
+      lines = l.openToOtherStages[lifeStageOf(a) ?? "other"];
       break;
     case "bestieTypes":
       lines = l.bestieTypes;
@@ -273,6 +317,8 @@ export function answerSummary(step: StepId, a: Answers): string {
       return labelOf(genderOptions, a.gender);
     case "pronouns":
       return labelOf(pronounOptions, a.pronouns);
+    case "lifeStage":
+      return labelOf(lifeStageOptions, a.lifeStage);
     case "neighborhood":
       return a.neighborhood ?? "";
     case "travel":
@@ -285,6 +331,10 @@ export function answerSummary(step: StepId, a: Answers): string {
       return labelOf(MEET_OPTIONS, a.meet);
     case "ageRange":
       return s.ages(a.ageMin ?? LIMITS.ageMin, ageLabel(a.ageMax ?? LIMITS.ageMax));
+    case "openToOtherStages":
+      return a.openToOtherStages === undefined
+        ? ""
+        : labelOf(openToOtherStagesOptions, a.openToOtherStages ? "yes" : "no");
     case "bestieTypes":
       return listWords(a.bestieTypes ?? []);
     case "interests":
@@ -317,6 +367,10 @@ export function toPayload(a: Answers): Record<string, unknown> {
     birthDate: birthDigitsToIso(a.birthDigits ?? "") ?? "",
     gender: a.gender ?? "",
     pronouns: a.pronouns ?? "",
+    // The server ignores this for a work email and sets "professional" itself.
+    lifeStage: a.lifeStage ?? "",
+    // null when unanswered, which the server rejects instead of guessing.
+    openToOtherStages: a.openToOtherStages ?? null,
     meet: a.meet ?? "",
     neighborhood: a.neighborhood ?? "",
     travel: a.travel ?? "",
@@ -342,6 +396,9 @@ const FIELD_STEP = {
   ageConfirmed: "birthday",
   gender: "gender",
   pronouns: "pronouns",
+  lifeStage: "lifeStage",
+  emailKind: "email",
+  openToOtherStages: "openToOtherStages",
   neighborhood: "neighborhood",
   travel: "travel",
   tenure: "tenure",

@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { checkWorkEmail, CONSUMER_DOMAINS, detectSchool, normalizeEmail } from "@/lib/email";
+import { checkEmail, detectSchool, emailKind, normalizeEmail, PERSONAL_DOMAINS } from "@/lib/email";
 
-describe("checkWorkEmail", () => {
-  it.each([...CONSUMER_DOMAINS])("rejects consumer domain %s", (domain) => {
-    expect(checkWorkEmail(`alex@${domain}`)).toEqual({ ok: false, reason: "consumer_domain" });
+describe("checkEmail", () => {
+  it.each([...PERSONAL_DOMAINS])("accepts personal domain %s as personal", (domain) => {
+    expect(checkEmail(`alex@${domain}`)).toEqual({ ok: true, email: `alex@${domain}`, domain, kind: "personal" });
   });
 
-  it("rejects consumer domains regardless of case", () => {
-    expect(checkWorkEmail("Alex@GMAIL.com")).toEqual({ ok: false, reason: "consumer_domain" });
+  it("recognizes personal domains regardless of case", () => {
+    expect(checkEmail("Alex@GMAIL.com")).toEqual({
+      ok: true,
+      email: "alex@gmail.com",
+      domain: "gmail.com",
+      kind: "personal",
+    });
   });
 
   it.each(["", "   ", "\t\n"])("returns empty for %j", (raw) => {
-    expect(checkWorkEmail(raw)).toEqual({ ok: false, reason: "empty" });
+    expect(checkEmail(raw)).toEqual({ ok: false, reason: "empty" });
   });
 
   it.each([
@@ -27,14 +32,15 @@ describe("checkWorkEmail", () => {
     "alex@acme.io.",
     "<alex@acme.io>",
   ])("returns malformed for %j", (raw) => {
-    expect(checkWorkEmail(raw)).toEqual({ ok: false, reason: "malformed" });
+    expect(checkEmail(raw)).toEqual({ ok: false, reason: "malformed" });
   });
 
   it("trims and lowercases before validating", () => {
-    expect(checkWorkEmail("  Alex.Smith@Acme.IO \n")).toEqual({
+    expect(checkEmail("  Alex.Smith@Acme.IO \n")).toEqual({
       ok: true,
       email: "alex.smith@acme.io",
       domain: "acme.io",
+      kind: "work",
     });
     expect(normalizeEmail("  A@B.CO ")).toBe("a@b.co");
   });
@@ -44,25 +50,35 @@ describe("checkWorkEmail", () => {
 
   it("rejects addresses longer than 254 chars", () => {
     expect(at254).toHaveLength(254);
-    expect(checkWorkEmail(at254).ok).toBe(true);
+    expect(checkEmail(at254).ok).toBe(true);
     const at255 = at254.replace("@", "@b");
     expect(at255).toHaveLength(255);
-    expect(checkWorkEmail(at255)).toEqual({ ok: false, reason: "malformed" });
+    expect(checkEmail(at255)).toEqual({ ok: false, reason: "malformed" });
   });
 
   it("measures length after trimming", () => {
-    expect(checkWorkEmail(`   ${at254}   `).ok).toBe(true);
+    expect(checkEmail(`   ${at254}   `).ok).toBe(true);
   });
 
   it("caps the local part at 64 chars", () => {
-    expect(checkWorkEmail(`${"a".repeat(64)}@acme.io`).ok).toBe(true);
-    expect(checkWorkEmail(`${"a".repeat(65)}@acme.io`)).toEqual({ ok: false, reason: "malformed" });
+    expect(checkEmail(`${"a".repeat(64)}@acme.io`).ok).toBe(true);
+    expect(checkEmail(`${"a".repeat(65)}@acme.io`)).toEqual({ ok: false, reason: "malformed" });
   });
 
   it("folds full-width forms with NFKC", () => {
-    expect(checkWorkEmail("ａｌｅｘ＠ａｃｍｅ．ｉｏ")).toEqual({ ok: true, email: "alex@acme.io", domain: "acme.io" });
-    // A full-width gmail can't slip past the consumer list.
-    expect(checkWorkEmail("alex@ｇｍａｉｌ.com")).toEqual({ ok: false, reason: "consumer_domain" });
+    expect(checkEmail("ａｌｅｘ＠ａｃｍｅ．ｉｏ")).toEqual({
+      ok: true,
+      email: "alex@acme.io",
+      domain: "acme.io",
+      kind: "work",
+    });
+    // A full-width gmail is still recognized as a personal inbox.
+    expect(checkEmail("alex@ｇｍａｉｌ.com")).toEqual({
+      ok: true,
+      email: "alex@gmail.com",
+      domain: "gmail.com",
+      kind: "personal",
+    });
   });
 
   it.each([
@@ -80,7 +96,7 @@ describe("checkWorkEmail", () => {
     "alex@acme.123",
     "a".repeat(5000) + "@acme.io",
   ])("rejects look-alike or malformed %j", (raw) => {
-    expect(checkWorkEmail(raw)).toEqual({ ok: false, reason: "malformed" });
+    expect(checkEmail(raw)).toEqual({ ok: false, reason: "malformed" });
   });
 
   it.each([
@@ -89,17 +105,34 @@ describe("checkWorkEmail", () => {
     ["alex@shop.xn--p1ai", "shop.xn--p1ai"],
     ["a@b.co", "b.co"],
   ])("accepts %s", (raw, domain) => {
-    expect(checkWorkEmail(raw)).toEqual({ ok: true, email: raw, domain });
+    expect(checkEmail(raw)).toEqual({ ok: true, email: raw, domain, kind: "work" });
   });
 
   it.each([
-    ["alex@acme.io", "acme.io"],
-    ["sam@bu.edu", "bu.edu"],
-    ["first.last+tag@sub.company.co.uk", "sub.company.co.uk"],
-    ["dev_ops-1@my-startup.com", "my-startup.com"],
-    ["x@gmail.company.com", "gmail.company.com"],
-  ])("accepts work address %s", (raw, domain) => {
-    expect(checkWorkEmail(raw)).toEqual({ ok: true, email: raw, domain });
+    ["alex@acme.io", "acme.io", "work"],
+    ["sam@bu.edu", "bu.edu", "school"],
+    ["ada@cs.mit.edu", "cs.mit.edu", "school"],
+    ["first.last+tag@sub.company.co.uk", "sub.company.co.uk", "work"],
+    ["dev_ops-1@my-startup.com", "my-startup.com", "work"],
+    ["x@gmail.company.com", "gmail.company.com", "work"],
+    ["x@mail.gmail.com", "mail.gmail.com", "work"],
+  ] as const)("accepts %s (%s, %s)", (raw, domain, kind) => {
+    expect(checkEmail(raw)).toEqual({ ok: true, email: raw, domain, kind });
+  });
+});
+
+describe("emailKind", () => {
+  it.each([
+    ["mit.edu", "school"],
+    ["cs.mit.edu", "school"],
+    ["a.b.bu.edu", "school"],
+    ["gmail.com", "personal"],
+    ["icloud.com", "personal"],
+    ["acme.io", "work"],
+    ["mit.edu.evil.com", "work"],
+    ["edu.com", "work"],
+  ] as const)("%s is %s", (domain, kind) => {
+    expect(emailKind(domain)).toBe(kind);
   });
 });
 

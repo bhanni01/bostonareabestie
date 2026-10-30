@@ -29,7 +29,7 @@ async function call(req: Request) {
 }
 
 describe("POST /api/verify/resend", () => {
-  it("200 and issues a link after the response for a valid work email", async () => {
+  it("200 and issues a link after the response for a valid email", async () => {
     const { res, body, text } = await call(jsonRequest(URL, { email: `  ${EMAIL.toUpperCase()} ` }));
     expect(res.status).toBe(200);
     expect(body).toEqual({ ok: true });
@@ -40,10 +40,10 @@ describe("POST /api/verify/resend", () => {
     expect(logs.text()).toContain("acme-corp.io");
   });
 
-  it("same 200 for invalid, consumer and missing emails, without issuing", async () => {
+  it("same 200 for invalid and missing emails, without issuing", async () => {
     const valid = await call(jsonRequest(URL, { email: EMAIL }));
     issueMock.mockClear();
-    for (const payload of [{ email: "nope@" }, { email: "jordan@gmail.com" }, {}, { email: 42 }]) {
+    for (const payload of [{ email: "nope@" }, { email: "jordan@" }, {}, { email: 42 }]) {
       const r = await call(jsonRequest(URL, payload));
       expect(r.res.status).toBe(200);
       expect(r.text).toBe(valid.text);

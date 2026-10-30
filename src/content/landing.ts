@@ -12,11 +12,11 @@ export const hero = {
 
 export const emailFormCopy = {
   placeholder: "you@work.com or you@school.edu",
-  inputLabel: "work or school email",
+  inputLabel: "your email",
+  hint: "work or school email works best, it gives us more context to match you well. personal email works too.",
   submitLabel: "find my bestie",
   submittingLabel: "one sec…",
-  nonWorkError: "use your work or school email (we never email your coworkers)",
-  malformedError: "enter a valid work or school email",
+  malformedError: "enter a valid email",
 } as const;
 
 export const bestieTypes = {
@@ -38,8 +38,8 @@ export const howItWorks = {
   heading: "how it works",
   steps: [
     {
-      title: "sign up with your work or school email",
-      body: "it's how we know you're real. confirm it from the one link we email you. that's it.",
+      title: "sign up with your email",
+      body: "any email works, work or school is best. confirm it from the one link we email you. that's it.",
     },
     {
       title: "tell us what kind of friend you want",
@@ -64,8 +64,8 @@ export const faq = {
       a: "you pick: women, men, nonbinary folks or everyone. intros are mutual, so we only introduce you to people who'd pick you too.",
     },
     {
-      q: "why do you need my work email?",
-      a: "signing up with your work email is how we keep everyone here real. we email you one link to confirm it's yours, and we never email your coworkers. students can use their school email.",
+      q: "which email should i use?",
+      a: "any email works, gmail included. a work or school email tells us a bit more about you, so your matches get better. either way we email you one link to confirm it's yours, and we never email your coworkers or classmates.",
     },
     {
       q: "is this a dating app?",
@@ -137,7 +137,7 @@ export const signupPage = {
   intro: "takes about a minute. we use this to pick your wednesday intros.",
   homeLabel: "home",
   form: {
-    emailLabel: "work or school email",
+    emailLabel: "your email",
     emailPlaceholder: "you@work.com or you@school.edu",
     changeEmail: "change",
     changeEmailSr: " email",
@@ -199,7 +199,7 @@ export const welcomePage = {
 
 // "send me a new link" form on /welcome and /verify (src/components/verify/resend-form.tsx).
 export const resendCopy = {
-  emailLabel: "work or school email",
+  emailLabel: "your email",
   emailPlaceholder: "you@work.com or you@school.edu",
   storedNote: "we'll send it to the email you just signed up with.",
   submitLabel: "send me a new link",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestieTypes, neighborhoods } from "@/content/landing";
+import { bestieTypes, emailFormCopy, neighborhoods } from "@/content/landing";
 import {
   availabilityOptions,
   hangSizeOptions,
@@ -83,6 +83,9 @@ describe("validateSignup", () => {
       data: {
         firstName: "Alex Kim",
         email: "alex@acme.io",
+        emailKind: "work",
+        lifeStage: "professional",
+        openToOtherStages: true,
         phone: "+16175550100",
         birthDate: "1996-04-12",
         gender: "woman",
@@ -126,6 +129,7 @@ describe("validateSignup", () => {
         "interests",
         "meet",
         "neighborhood",
+        "openToOtherStages",
         "phone",
         "pronouns",
         "smsConsent",
@@ -164,11 +168,49 @@ describe("validateSignup", () => {
   });
 
   describe("email", () => {
-    it("rejects consumer inboxes with the work-email message", () => {
-      expect(errorsFor({ ...valid(), email: "alex@gmail.com" }).email).toMatch(/work or school/);
+    it("accepts a personal inbox", () => {
+      const r = check({ ...valid(), email: "alex@gmail.com" });
+      expect(r.ok && [r.data.email, r.data.emailKind]).toEqual(["alex@gmail.com", "personal"]);
     });
     it.each(["", "nope@", 7])("rejects %j", (email) => {
-      expect(errorsFor({ ...valid(), email }).email).toBe("enter a valid work or school email");
+      expect(errorsFor({ ...valid(), email }).email).toBe(emailFormCopy.malformedError);
+    });
+  });
+
+  describe("lifeStage", () => {
+    it.each(["student", "professional", "other", undefined, "", "boss"])(
+      "a work email is always professional, whatever the client sends (%j)",
+      (lifeStage) => {
+        const r = check({ ...valid(), email: "alex@acme.io", lifeStage });
+        expect(r.ok && [r.data.emailKind, r.data.lifeStage]).toEqual(["work", "professional"]);
+      },
+    );
+    it.each(["student", "professional"])("a school email takes %s", (lifeStage) => {
+      const r = check({ ...valid(), email: "alex@cs.mit.edu", lifeStage });
+      expect(r.ok && [r.data.emailKind, r.data.lifeStage]).toEqual(["school", lifeStage]);
+    });
+    it.each(["other", undefined, "", "boss", 1])("a school email rejects %j", (lifeStage) => {
+      expect(errorsFor({ ...valid(), email: "alex@bu.edu", lifeStage }).lifeStage).toBeDefined();
+    });
+    it.each(["student", "professional", "other"])("a personal email takes %s", (lifeStage) => {
+      const r = check({ ...valid(), email: "alex@gmail.com", lifeStage });
+      expect(r.ok && [r.data.emailKind, r.data.lifeStage]).toEqual(["personal", lifeStage]);
+    });
+    it.each([undefined, "", "retired", null, true])("a personal email requires one (%j)", (lifeStage) => {
+      expect(errorsFor({ ...valid(), email: "alex@gmail.com", lifeStage }).lifeStage).toBeDefined();
+    });
+    it("a bad email doesn't also blame the life stage", () => {
+      expect(errorsFor({ ...valid(), email: "nope@", lifeStage: undefined }).lifeStage).toBeUndefined();
+    });
+  });
+
+  describe("openToOtherStages", () => {
+    it.each([true, false])("keeps %j", (openToOtherStages) => {
+      const r = check({ ...valid(), openToOtherStages });
+      expect(r.ok && r.data.openToOtherStages).toBe(openToOtherStages);
+    });
+    it.each([undefined, null, "true", "yes", 1, 0])("requires a boolean, not %j", (openToOtherStages) => {
+      expect(errorsFor({ ...valid(), openToOtherStages }).openToOtherStages).toBeDefined();
     });
   });
 

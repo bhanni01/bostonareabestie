@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { emailFormCopy, resendCopy as copy } from "@/content/landing";
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail } from "@/lib/email";
 import { HONEYPOT_FIELD } from "@/lib/honeypot";
 import { retryAfterSeconds } from "@/lib/retry-after";
 import { readVerifyEmail } from "@/lib/verify";
@@ -41,9 +41,9 @@ export function ResendForm() {
     e.preventDefault();
     if (busyRef.current) return;
 
-    const check = checkWorkEmail(stored ?? typed);
+    const check = checkEmail(stored ?? typed);
     if (!check.ok) {
-      setFieldError(check.reason === "consumer_domain" ? emailFormCopy.nonWorkError : emailFormCopy.malformedError);
+      setFieldError(emailFormCopy.malformedError);
       return;
     }
     setFieldError(null);

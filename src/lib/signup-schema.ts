@@ -7,12 +7,13 @@ import {
   genderOptions,
   hangSizeOptions,
   lifeNowOptions,
+  lifeStageOptions,
   pronounOptions,
   socialBatteryOptions,
   tenureOptions,
   travelOptions,
 } from "@/content/signup";
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail, type EmailKind } from "@/lib/email";
 import { charLength, cleanText } from "@/lib/text";
 
 export const MEET_OPTIONS = [
@@ -31,6 +32,7 @@ export type Pronouns = ValueOf<typeof pronounOptions>;
 export type Travel = ValueOf<typeof travelOptions>;
 export type Tenure = ValueOf<typeof tenureOptions>;
 export type LifeNow = ValueOf<typeof lifeNowOptions>;
+export type LifeStage = ValueOf<typeof lifeStageOptions>;
 export type HangSize = ValueOf<typeof hangSizeOptions>;
 export type SocialBattery = ValueOf<typeof socialBatteryOptions>;
 export type Availability = ValueOf<typeof availabilityOptions>;
@@ -58,6 +60,12 @@ export const LIMITS = {
 export type SignupData = {
   firstName: string;
   email: string;
+  /** From the email's domain (src/lib/email.ts), never from the client. */
+  emailKind: EmailKind;
+  /** Inferred for work emails, asked for school (student or professional) and personal ones. */
+  lifeStage: LifeStage;
+  /** Would they also meet people at a different life stage. */
+  openToOtherStages: boolean;
   phone: string; // E.164, e.g. +16175550123
   birthDate: string; // YYYY-MM-DD
   gender: Gender;
@@ -97,6 +105,7 @@ export const SIGNUP_FIELDS: readonly SignupField[] = [
   "ageConfirmed",
   "gender",
   "pronouns",
+  "lifeStage",
   "neighborhood",
   "travel",
   "tenure",
@@ -104,6 +113,7 @@ export const SIGNUP_FIELDS: readonly SignupField[] = [
   "meet",
   "ageMin",
   "ageMax",
+  "openToOtherStages",
   "bestieTypes",
   "interests",
   "saturday",
@@ -293,6 +303,22 @@ export function parseAttribution(input: unknown): Record<string, string> | null 
   return out;
 }
 
+/**
+ * The life stage choices for an email kind. A work email settles it ("professional"), so
+ * there is nothing to ask. A .edu inbox can belong to a student or to staff and faculty, so
+ * it gets two choices. A personal inbox gets all three.
+ */
+export function lifeStageOptionsFor(kind: EmailKind): readonly (typeof lifeStageOptions)[number][] {
+  if (kind === "work") return [];
+  if (kind === "school") return lifeStageOptions.filter((o) => o.value !== "other");
+  return lifeStageOptions;
+}
+
+/** "professional" for a work email, where the chat never asks. Null when it must ask. */
+export function inferredLifeStage(kind: EmailKind): LifeStage | null {
+  return kind === "work" ? "professional" : null;
+}
+
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
@@ -307,11 +333,19 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
   const name = checkFirstName(body.firstName);
   if (!name.ok) errors.firstName = name.error;
 
-  const emailCheck = checkWorkEmail(str(body.email));
-  if (!emailCheck.ok) {
-    errors.email =
-      emailCheck.reason === "consumer_domain" ? emailFormCopy.nonWorkError : emailFormCopy.malformedError;
-  }
+  const emailCheck = checkEmail(str(body.email));
+  if (!emailCheck.ok) errors.email = emailFormCopy.malformedError;
+
+  // A work email settles the life stage, whatever the client sent. School and personal
+  // inboxes need an answer from the choices for that kind ("other" is not one for .edu).
+  // With a bad email there is nothing to check it against.
+  const lifeStage = emailCheck.ok
+    ? (inferredLifeStage(emailCheck.kind) ?? oneOf(lifeStageOptionsFor(emailCheck.kind), body.lifeStage))
+    : null;
+  if (emailCheck.ok && !lifeStage) errors.lifeStage = SIGNUP_MESSAGES.pickOne;
+
+  const openToOtherStages = typeof body.openToOtherStages === "boolean" ? body.openToOtherStages : null;
+  if (openToOtherStages === null) errors.openToOtherStages = SIGNUP_MESSAGES.pickOne;
 
   const phone = normalizeUsPhone(str(body.phone));
   if (!str(body.phone).trim()) errors.phone = SIGNUP_MESSAGES.phoneMissing;
@@ -392,6 +426,8 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
     Object.keys(errors).length > 0 ||
     !name.ok ||
     !emailCheck.ok ||
+    !lifeStage ||
+    openToOtherStages === null ||
     !phone ||
     !birth.ok ||
     !gender ||
@@ -414,6 +450,9 @@ export function validateSignup(input: unknown, today: Date = new Date()): Signup
   const data: SignupData = {
     firstName: name.value,
     email: emailCheck.email,
+    emailKind: emailCheck.kind,
+    lifeStage,
+    openToOtherStages,
     phone,
     birthDate: birth.value,
     gender,

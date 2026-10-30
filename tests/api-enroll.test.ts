@@ -57,6 +57,7 @@ describe("POST /api/enroll", () => {
     });
     expectNoPii(text);
     expect(logs.text()).toContain("acme-corp.io");
+    expect(logs.text()).toContain('"kind":"work"');
   });
 
   it("drops bad attribution instead of failing", async () => {
@@ -66,7 +67,6 @@ describe("POST /api/enroll", () => {
   });
 
   it.each([
-    ["consumer_domain", { email: "jordan@gmail.com" }],
     ["malformed", { email: "nope@" }],
     ["empty", { email: "" }],
     ["empty", {}],
@@ -77,7 +77,17 @@ describe("POST /api/enroll", () => {
     expect(body).toEqual({ ok: false, reason });
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(saveLead).not.toHaveBeenCalled();
-    expect(text).not.toContain("gmail.com");
+    expect(text).not.toContain("nope@");
+  });
+
+  it("200 on a personal email, logs the kind but not the address", async () => {
+    const { res, body, text } = await call(jsonRequest(URL, { email: "jordan.secretname@gmail.com" }));
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ ok: true });
+    expect(saveLead.mock.calls[0]?.[0]).toMatchObject({ email: "jordan.secretname@gmail.com", domain: "gmail.com" });
+    expect(text).not.toContain("jordan.secretname");
+    expect(logs.text()).not.toContain("jordan.secretname");
+    expect(logs.text()).toContain('"kind":"personal"');
   });
 
   it.each(['{"email":', "", "null", "[]", '"str"', "42"])("400 invalid_json for %j", async (raw) => {
@@ -144,7 +154,7 @@ describe("POST /api/enroll", () => {
     const ip = freshIp();
     for (let i = 0; i < 5; i++) {
       // Invalid emails still count: the limiter runs before validation.
-      const { res } = await call(jsonRequest(URL, { email: "x@gmail.com" }, { ip }));
+      const { res } = await call(jsonRequest(URL, { email: "nope@" }, { ip }));
       expect(res.status).toBe(400);
     }
     const { res, body } = await call(jsonRequest(URL, { email: EMAIL }, { ip }));

@@ -16,6 +16,7 @@ import {
   hangSizeOptions,
   interestOptions,
   lifeNowOptions,
+  openToOtherStagesOptions,
   pronounOptions,
   saturdayOptions,
   socialBatteryOptions,
@@ -24,7 +25,7 @@ import {
 } from "@/content/signup";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
-import { checkWorkEmail } from "@/lib/email";
+import { checkEmail } from "@/lib/email";
 import { HONEYPOT_FIELD } from "@/lib/honeypot";
 import { retryAfterSeconds } from "@/lib/retry-after";
 import {
@@ -34,6 +35,7 @@ import {
   botLines,
   chapterOf,
   doneLines,
+  emailKindOf,
   formatBirthDigits,
   SECONDS_PER_STEP,
   stepForField,
@@ -46,6 +48,7 @@ import {
   checkBirthDate,
   checkFirstName,
   checkIcebreaker,
+  lifeStageOptionsFor,
   LIMITS,
   MEET_OPTIONS,
   normalizeInterest,
@@ -194,11 +197,12 @@ function Waiting() {
 }
 
 export function ChatSignup({ initialEmail }: { initialEmail: string }) {
-  const steps = stepsFor(initialEmail !== "");
   const hydrated = useHydrated();
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Answers>(() => (initialEmail ? { email: initialEmail } : {}));
+  // A work email answers the life stage question, so the list follows the email.
+  const steps = stepsFor(initialEmail !== "", answers.email);
   const [typing, setTyping] = useState(false);
   const [phase, setPhase] = useState<Phase>("asking");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -274,7 +278,9 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
     setNotice(null);
     setInteracted(true);
     track("signup_step", { step, index });
-    if (index >= steps.length - 1) {
+    // The email step comes before the life stage one, so a new email never moves this index.
+    const nextSteps = stepsFor(initialEmail !== "", next.email);
+    if (index >= nextSteps.length - 1) {
       void submit(next);
       return;
     }
@@ -402,14 +408,10 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
             autoComplete="email"
             autoCapitalize="none"
             maxLength={254}
-            check={(v) => {
-              const r = checkWorkEmail(v);
-              if (r.ok) return { error: null };
-              return { error: r.reason === "consumer_domain" ? emailFormCopy.nonWorkError : emailFormCopy.malformedError };
-            }}
+            check={(v) => ({ error: checkEmail(v).ok ? null : emailFormCopy.malformedError })}
             focusOnMount={focus}
             onSend={(v) => {
-              const r = checkWorkEmail(v);
+              const r = checkEmail(v);
               if (r.ok) advance({ email: r.email });
             }}
           />
@@ -467,6 +469,16 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
         return (
           <ChoiceAnswer key={step} options={pronounOptions} groupLabel={g.pronouns} focusOnMount={focus} onPick={(v) => advance({ pronouns: v })} />
         );
+      case "lifeStage":
+        return (
+          <ChoiceAnswer
+            key={step}
+            options={lifeStageOptionsFor(emailKindOf(answers) ?? "personal")}
+            groupLabel={g.lifeStage}
+            focusOnMount={focus}
+            onPick={(v) => advance({ lifeStage: v })}
+          />
+        );
       case "neighborhood":
         return (
           <ChoiceAnswer
@@ -520,6 +532,16 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
           />
         );
       }
+      case "openToOtherStages":
+        return (
+          <ChoiceAnswer
+            key={step}
+            options={openToOtherStagesOptions}
+            groupLabel={g.openToOtherStages}
+            focusOnMount={focus}
+            onPick={(v) => advance({ openToOtherStages: v === "yes" })}
+          />
+        );
       case "bestieTypes":
         return (
           <MultiAnswer
