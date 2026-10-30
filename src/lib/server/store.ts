@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   isChallengeStep,
   isFaceCheckStatus,
+  isReviewReason,
   type ChallengeStep,
   type FaceCheckStatus,
   type ReviewReason,
@@ -312,6 +313,39 @@ function parseFaceCheck(v: unknown): FaceCheck | null {
   return { id, status, expired, consented, photoSlots: slots, selfieAttempts: attempts };
 }
 
+/** A check waiting on a human, for /admin. Carries the email: only the admin page reads it. */
+export type FaceReview = {
+  id: number;
+  email: string;
+  firstName: string | null;
+  phone: string | null;
+  reviewReason: ReviewReason | null;
+  score: number | null;
+  selfieAttempts: number;
+  photoSlots: number[];
+  createdAt: string;
+};
+
+/** What a human decision did. "not_waiting": already decided, or no such check. */
+export type FaceDecision = "passed" | "failed" | "not_waiting";
+
+function parseFaceReview(v: unknown): Omit<FaceReview, "firstName" | "phone"> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const { id, email, review_reason: reason, score, selfie_attempts: attempts, photo_slots: slots } = o;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || typeof email !== "string") return null;
+  if (typeof attempts !== "number" || !isSlotList(slots) || typeof o.created_at !== "string") return null;
+  return {
+    id,
+    email,
+    reviewReason: isReviewReason(reason) ? reason : null,
+    score: typeof score === "number" ? score : null,
+    selfieAttempts: attempts,
+    photoSlots: slots,
+    createdAt: o.created_at,
+  };
+}
+
 /** A bucket path like "42/photo-1.jpg" with each segment URL-encoded for the Storage API. */
 function objectPath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
@@ -366,6 +400,34 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
       throw new StoreWriteError("supabase", res.status, code, message);
     }
     return res.json().catch(() => null);
+  }
+
+  async function getJson(pathAndQuery: string): Promise<unknown> {
+    const res = await send("supabase", `${root}/rest/v1/${pathAndQuery}`, { method: "GET", headers: auth }, true);
+    if (!res.ok) {
+      const { code, message } = await providerError(res);
+      throw new StoreWriteError("supabase", res.status, code, message);
+    }
+    return res.json().catch(() => null);
+  }
+
+  /** PATCH with return=representation: the body is the array of rows it changed. */
+  async function patchJson(pathAndQuery: string, row: Record<string, unknown>, retryNetwork: boolean) {
+    const res = await send(
+      "supabase",
+      `${root}/rest/v1/${pathAndQuery}`,
+      {
+        method: "PATCH",
+        headers: { ...auth, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify(row),
+      },
+      retryNetwork,
+    );
+    if (!res.ok) {
+      const { code, message } = await providerError(res);
+      throw new StoreWriteError("supabase", res.status, code, message);
+    }
+    return res.json().catch(() => null) as Promise<unknown>;
   }
 
   // A dry run is a read, safe to retry. The functions return a row count, never emails.
@@ -527,6 +589,69 @@ function supabaseStore(baseUrl: string, serviceKey: string) {
         const { code, message } = await providerError(res);
         throw new StoreWriteError("supabase", res.status, code, message);
       }
+    },
+
+    // ---- Admin review (/admin). Table reads and writes; the service role bypasses RLS. ----
+
+    /** Checks waiting on a human, oldest first, with the signup's first name and phone. */
+    async listFaceReviews(limit = 50): Promise<FaceReview[]> {
+      const select = "id,email,review_reason,score,selfie_attempts,photo_slots,created_at";
+      const checks = await getJson(
+        `face_checks?status=eq.needs_review&select=${select}&order=created_at.asc&limit=${limit}`,
+      );
+      const reviews = (Array.isArray(checks) ? checks : []).map(parseFaceReview);
+      if (reviews.some((r) => r === null)) throw new StoreWriteError("supabase", 200, "unexpected_result");
+      const rows = reviews as Omit<FaceReview, "firstName" | "phone">[];
+      if (rows.length === 0) return [];
+
+      // Emails never contain double quotes or commas (EMAIL_PATTERN), so quoting is enough.
+      const list = [...new Set(rows.map((r) => r.email))].map((e) => `"${e}"`).join(",");
+      const signups = await getJson(`signups?select=email,first_name,phone&email=in.(${encodeURIComponent(list)})`);
+      const byEmail = new Map<string, { firstName: string | null; phone: string | null }>();
+      for (const s of Array.isArray(signups) ? signups : []) {
+        if (!s || typeof s !== "object") continue;
+        const { email, first_name: firstName, phone } = s as Record<string, unknown>;
+        if (typeof email !== "string") continue;
+        byEmail.set(email, {
+          firstName: typeof firstName === "string" ? firstName : null,
+          phone: typeof phone === "string" ? phone : null,
+        });
+      }
+      return rows.map((r) => ({ ...r, firstName: null, phone: null, ...byEmail.get(r.email) }));
+    },
+
+    /**
+     * What public.decide_face_check does in SQL, as two table writes. The first only changes a
+     * check still in needs_review, so a double click or a second admin gets "not_waiting". If
+     * stamping the signup fails, the check goes back to needs_review so it can be retried.
+     */
+    async decideFaceCheck(id: number, passed: boolean): Promise<FaceDecision> {
+      const now = new Date().toISOString();
+      const decided = await patchJson(
+        `face_checks?id=eq.${id}&status=eq.needs_review&select=email`,
+        { status: passed ? "passed" : "failed", decided_at: now, decided_by: "human" },
+        false,
+      );
+      const row = Array.isArray(decided) ? decided[0] : undefined;
+      const email = row && typeof row === "object" ? (row as Record<string, unknown>).email : undefined;
+      if (typeof email !== "string") return "not_waiting";
+      if (!passed) return "failed";
+
+      try {
+        await patchJson(
+          `signups?email=eq.${encodeURIComponent(email)}&face_checked_at=is.null&select=id`,
+          { face_checked_at: now },
+          true,
+        );
+      } catch (err) {
+        await patchJson(
+          `face_checks?id=eq.${id}&status=eq.passed&select=id`,
+          { status: "needs_review", decided_at: null, decided_by: null },
+          true,
+        ).catch(() => undefined);
+        throw err;
+      }
+      return "passed";
     },
 
     /** Downloads a file from the private bucket. null when it is not there. */

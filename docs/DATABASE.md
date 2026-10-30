@@ -640,6 +640,14 @@ selfies. Recalibrate on about 20 real selfie pairs (`npm run face:eval` shows th
 
 ### Reviewing checks that need a human
 
+**Easy way: `/admin`.** Set `ADMIN_PASSWORD` (16+ characters, Production) in Vercel and redeploy.
+Open `https://bostonareabestie.com/admin`; the browser asks for a login (any username, that
+password). Each waiting person shows their name, email, phone, why they're waiting, their photos
+and selfie frames, and **approve** / **reject** buttons. Approve does what `decide_face_check(id,
+true)` does: the check becomes `passed` and `signups.face_checked_at` is stamped. The SQL steps
+below still work if you prefer them.
+
+
 1. List what's waiting, oldest first:
    ```sql
    select id, review_reason, score, selfie_attempts, photo_slots, created_at

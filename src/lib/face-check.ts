@@ -41,6 +41,10 @@ export function isFaceCheckStatus(value: unknown): value is FaceCheckStatus {
 export const REVIEW_REASONS = ["grey_zone", "retakes_used", "no_camera"] as const;
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
 
+export function isReviewReason(value: unknown): value is ReviewReason {
+  return typeof value === "string" && (REVIEW_REASONS as readonly string[]).includes(value);
+}
+
 // POST /api/verify hands the face-check token to the browser, which keeps it in sessionStorage for
 // /photos and /selfie. Tab-scoped and cleared when the tab closes, and never put in a URL, so it
 // stays out of history, Referer headers and server logs.
