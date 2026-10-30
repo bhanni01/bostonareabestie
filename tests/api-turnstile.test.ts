@@ -8,7 +8,16 @@ import { captureLogs, chatAnswers, freshIp, jsonRequest } from "./helpers";
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
-vi.mock("@/lib/server/verification", () => ({ issueVerification: vi.fn(async () => "sent") }));
+vi.mock("@/lib/server/verification", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/verification")>();
+  return {
+    ...actual,
+    issueVerification: vi.fn(async () => "sent"),
+    reissueSignupVerification: vi.fn(async () => "sent"),
+    // The old insert-then-verify flow, so these tests keep checking saveSignup.
+    startSignupVerification: vi.fn(async () => ({ kind: "legacy" })),
+  };
+});
 vi.mock("@/lib/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/store")>();
   return { ...actual, saveSignup: vi.fn(async () => ({ created: true })) };
@@ -100,7 +109,7 @@ describe("POST /api/signup with Turnstile", () => {
   it("saves and emails when Cloudflare accepts the token", async () => {
     const { res, body } = await signup({ ...validSignup(), turnstileToken: TOKEN });
     expect(res.status).toBe(200);
-    expect(body).toEqual({ ok: true });
+    expect(body).toEqual({ ok: true, handle: expect.any(String) });
     expect(siteverifyCalls()).toBe(1);
     expect(saveSignup).toHaveBeenCalledTimes(1);
     expect(issueMock).toHaveBeenCalledWith(EMAIL);

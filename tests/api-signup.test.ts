@@ -4,7 +4,17 @@ import { captureLogs, chatAnswers, freshIp, jsonRequest, rawRequest } from "./he
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
-vi.mock("@/lib/server/verification", () => ({ issueVerification: vi.fn(async () => "sent") }));
+// The old insert-then-verify flow ("legacy", migration 007 not run) is the default here, so the
+// save tests below keep covering it. The 007 flow has its own describe block at the end.
+vi.mock("@/lib/server/verification", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/server/verification")>();
+  return {
+    ...actual,
+    issueVerification: vi.fn(async () => "sent"),
+    sendSignupLink: vi.fn(async () => "sent"),
+    startSignupVerification: vi.fn(async () => ({ kind: "legacy" })),
+  };
+});
 
 vi.mock("@/lib/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/store")>();
@@ -15,8 +25,11 @@ const route = await import("@/app/api/signup/route");
 const { POST } = route;
 const store = await import("@/lib/server/store");
 const saveSignup = vi.mocked(store.saveSignup);
-const { issueVerification } = await import("@/lib/server/verification");
+const { hashToken, issueVerification, sendSignupLink, startSignupVerification } = await import("@/lib/server/verification");
 const issueMock = vi.mocked(issueVerification);
+const sendLinkMock = vi.mocked(sendSignupLink);
+const startMock = vi.mocked(startSignupVerification);
+const { isTokenShape } = await import("@/lib/verify");
 
 const URL = "http://localhost/api/signup";
 const EMAIL = "jordan.secretname@acme-corp.io";
@@ -62,6 +75,9 @@ beforeEach(() => {
   saveSignup.mockResolvedValue({ created: true });
   pending.length = 0;
   issueMock.mockClear();
+  sendLinkMock.mockClear();
+  startMock.mockReset();
+  startMock.mockResolvedValue({ kind: "legacy" });
   logs = captureLogs();
 });
 afterEach(() => logs.restore());
@@ -86,7 +102,7 @@ describe("POST /api/signup", () => {
       jsonRequest(URL, valid(), { headers: { "user-agent": "vitest" } }),
     );
     expect(res.status).toBe(200);
-    expect(body).toEqual({ ok: true });
+    expect(body).toEqual({ ok: true, handle: expect.any(String) });
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(saveSignup).toHaveBeenCalledTimes(1);
     expect(saveSignup.mock.calls[0]?.[0]).toMatchObject({
@@ -211,7 +227,7 @@ describe("POST /api/signup", () => {
   it("honeypot `bestie_hp` returns 200 and stores nothing", async () => {
     const { res, body, text } = await call(jsonRequest(URL, { ...valid(), bestie_hp: "Spam LLC" }));
     expect(res.status).toBe(200);
-    expect(body).toEqual({ ok: true });
+    expect(body).toEqual({ ok: true, handle: expect.any(String) });
     expect(saveSignup).not.toHaveBeenCalled();
     expectNoPii(text);
   });
@@ -272,7 +288,9 @@ describe("POST /api/signup", () => {
       jsonRequest(URL, { ...valid(), firstName: "Mallory", phone: "(212) 555-0199" }),
     );
     expect(attacker.res.status).toBe(200);
-    expect(attacker.text).toBe(first.text);
+    // Same shape; only the random handle differs.
+    const shape = (b: Record<string, unknown>) => ({ ...b, handle: isTokenShape(b.handle) });
+    expect(shape(attacker.body)).toEqual(shape(first.body));
     expect([...attacker.res.headers.keys()].sort()).toEqual([...first.res.headers.keys()].sort());
     expect(logs.text()).toContain("signup_duplicate");
     expectNoPii(attacker.text);
@@ -328,5 +346,52 @@ describe("POST /api/signup", () => {
     expect(res.headers.get("allow")).toBe("POST");
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ ok: false, reason: "method_not_allowed" });
+  });
+});
+
+describe("POST /api/signup with migration 007 (answers ride on the link)", () => {
+  it("saves nothing to signups, schedules the link after the response, and returns a handle", async () => {
+    startMock.mockResolvedValueOnce({ kind: "created", token: "t".repeat(43) });
+    const res = await POST(jsonRequest(URL, valid()));
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(res.status).toBe(200);
+    expect(isTokenShape(body.handle)).toBe(true);
+    expect(saveSignup).not.toHaveBeenCalled();
+    const [signup, handleHash] = startMock.mock.calls[0] ?? [];
+    expect(signup).toMatchObject({ email: EMAIL, phone: "+16175550142", domain: "acme-corp.io" });
+    expect(handleHash).toBe(hashToken(String(body.handle)));
+    expect(sendLinkMock).not.toHaveBeenCalled();
+    await Promise.all(pending.splice(0).map((fn) => fn()));
+    expect(sendLinkMock).toHaveBeenCalledWith(EMAIL, "t".repeat(43));
+    expect(issueMock).not.toHaveBeenCalled();
+    expectNoPii(JSON.stringify(body));
+  });
+
+  it("a capped address gets the same 200 and no email", async () => {
+    startMock.mockResolvedValueOnce({ kind: "skipped", status: "rate_limited" });
+    const { res, body } = await call(jsonRequest(URL, valid()));
+    expect(res.status).toBe(200);
+    expect(Object.keys(body).sort()).toEqual(["handle", "ok"]);
+    expect(sendLinkMock).not.toHaveBeenCalled();
+    expect(saveSignup).not.toHaveBeenCalled();
+  });
+
+  it("a fresh handle every time, honeypot included", async () => {
+    startMock.mockResolvedValue({ kind: "created", token: "t".repeat(43) });
+    const a = await call(jsonRequest(URL, valid()));
+    const b = await call(jsonRequest(URL, { ...valid(), bestie_hp: "bot" }));
+    expect(isTokenShape(a.body.handle) && isTokenShape(b.body.handle)).toBe(true);
+    expect(a.body.handle).not.toBe(b.body.handle);
+  });
+
+  it("store errors answer 503 or 500 and send nothing", async () => {
+    startMock.mockRejectedValueOnce(new store.StoreWriteError("supabase", undefined, "timeout"));
+    const down = await call(jsonRequest(URL, valid()));
+    expect(down.res.status).toBe(503);
+    startMock.mockRejectedValueOnce(new store.StoreWriteError("supabase", 401, "PGRST301"));
+    const broken = await call(jsonRequest(URL, valid()));
+    expect(broken.res.status).toBe(500);
+    expect(sendLinkMock).not.toHaveBeenCalled();
+    expectNoPii(down.text + broken.text);
   });
 });

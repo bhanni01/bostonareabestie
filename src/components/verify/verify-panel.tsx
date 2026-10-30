@@ -11,7 +11,8 @@ type State =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "error"; message: string }
-  | { kind: "result"; status: VerifyStatus };
+  /** linkToken: the expired link's token, so "send me a new link" can resend the same answers. */
+  | { kind: "result"; status: VerifyStatus; linkToken?: string };
 
 const headingClass =
   "mt-3 text-center font-display text-[clamp(2.5rem,9vw,4.25rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-balance text-bestie-ink lowercase focus:outline-none";
@@ -75,7 +76,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
           : null;
       if (status) {
         dropTokenFromUrl();
-        show({ kind: "result", status });
+        show({ kind: "result", status, ...(status === "expired" ? { linkToken: token } : {}) });
       } else {
         // Errors keep focus on the button; the alert region announces them.
         setState({
@@ -137,7 +138,7 @@ export function VerifyPanel({ hasToken }: { hasToken: boolean }) {
         ) : (
           <div className="glass-card mt-8 rounded-[32px] p-5 sm:p-7">
             <h2 className="mb-3 font-bold text-bestie-ink">{copy.resendHeading}</h2>
-            <ResendForm />
+            <ResendForm linkToken={state.linkToken ?? null} />
           </div>
         )}
       </section>

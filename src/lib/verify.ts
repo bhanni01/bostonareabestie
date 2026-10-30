@@ -45,3 +45,25 @@ export function readVerifyEmail(): string | null {
     return null;
   }
 }
+
+// POST /api/signup answers with a "handle": a random secret that lets this tab ask for a new
+// link for the answers it just sent (migration 007 finds the submission by its hash). Resends
+// never go by email alone, so nobody can get a link for someone else's answers.
+const HANDLE_KEY = "bestie_verify_handle";
+
+export function rememberVerifyHandle(handle: string): void {
+  try {
+    window.sessionStorage.setItem(HANDLE_KEY, handle);
+  } catch {
+    // Storage blocked: resend falls back to the email, which works for older signups only.
+  }
+}
+
+export function readVerifyHandle(): string | null {
+  try {
+    const v = window.sessionStorage.getItem(HANDLE_KEY);
+    return isTokenShape(v) ? v : null;
+  } catch {
+    return null;
+  }
+}

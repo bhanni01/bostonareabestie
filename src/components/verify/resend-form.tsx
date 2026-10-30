@@ -5,7 +5,7 @@ import { emailFormCopy, resendCopy as copy } from "@/content/landing";
 import { checkEmail } from "@/lib/email";
 import { HONEYPOT_FIELD } from "@/lib/honeypot";
 import { retryAfterSeconds } from "@/lib/retry-after";
-import { readVerifyEmail } from "@/lib/verify";
+import { readVerifyEmail, readVerifyHandle } from "@/lib/verify";
 import { useTurnstile } from "@/components/turnstile/use-turnstile";
 import { useHydrated } from "./use-hydrated";
 
@@ -18,15 +18,19 @@ const inputBox =
 type Status = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "error"; message: string };
 
 /**
- * "send me a new link". Uses the address the signup form left in sessionStorage when there
- * is one, else asks for it. The API answers the same 200 whether or not a link went out,
- * so the confirmation copy is deliberately vague.
+ * "send me a new link". New signups resend by a secret, never by email: the handle the signup
+ * left in sessionStorage (on /welcome), or `linkToken`, the spent or expired token from the link
+ * the person just opened (on /verify). Without either it asks for the email, which only works
+ * for signups saved before migration 007. The API answers the same 200 whether or not a link
+ * went out, so the confirmation copy is deliberately vague.
  */
-export function ResendForm() {
+export function ResendForm({ linkToken = null }: { linkToken?: string | null }) {
   const id = useId();
   const hydrated = useHydrated();
   // Read once React owns the DOM: the server snapshot is null, so hydration matches.
   const stored = useSyncExternalStore(noopSubscribe, readVerifyEmail, () => null);
+  const storedHandle = useSyncExternalStore(noopSubscribe, readVerifyHandle, () => null);
+  const handle = linkToken ?? storedHandle;
   const [typed, setTyped] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -43,8 +47,8 @@ export function ResendForm() {
     e.preventDefault();
     if (busyRef.current) return;
 
-    const check = checkEmail(stored ?? typed);
-    if (!check.ok) {
+    const check = handle ? null : checkEmail(stored ?? typed);
+    if (check && !check.ok) {
       setFieldError(emailFormCopy.malformedError);
       return;
     }
@@ -58,7 +62,11 @@ export function ResendForm() {
       const res = await fetch("/api/verify/resend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: check.email, [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "", turnstileToken }),
+        body: JSON.stringify({
+          ...(handle ? { handle } : { email: check?.email }),
+          [HONEYPOT_FIELD]: honeypotRef.current?.value ?? "",
+          turnstileToken,
+        }),
       });
       if (res.ok) {
         setStatus({ kind: "sent" });
@@ -91,8 +99,8 @@ export function ResendForm() {
 
   return (
     <form noValidate onSubmit={onSubmit} aria-busy={sending} className="relative flex flex-col gap-3">
-      {stored ? (
-        <p className="text-sm text-bestie-ink-soft">{copy.storedNote}</p>
+      {stored || handle ? (
+        <p className="text-sm text-bestie-ink-soft">{stored ? copy.storedNote : copy.linkNote}</p>
       ) : (
         <div className="flex flex-col gap-2">
           <label htmlFor={inputId} className="text-sm font-bold text-bestie-ink">

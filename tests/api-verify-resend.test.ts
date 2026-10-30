@@ -3,12 +3,17 @@ import { captureLogs, freshIp, jsonRequest, rawRequest } from "./helpers";
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));
-vi.mock("@/lib/server/verification", () => ({ issueVerification: vi.fn(async () => "sent") }));
+vi.mock("@/lib/server/verification", () => ({
+  issueVerification: vi.fn(async () => "sent"),
+  reissueSignupVerification: vi.fn(async () => "sent"),
+}));
 
 const route = await import("@/app/api/verify/resend/route");
 const { POST } = route;
-const { issueVerification } = await import("@/lib/server/verification");
+const { issueVerification, reissueSignupVerification } = await import("@/lib/server/verification");
 const issueMock = vi.mocked(issueVerification);
+const reissueMock = vi.mocked(reissueSignupVerification);
+const HANDLE = "h".repeat(43);
 
 const URL = "http://localhost/api/verify/resend";
 const EMAIL = "jordan.secretname@acme-corp.io";
@@ -17,6 +22,7 @@ let logs: ReturnType<typeof captureLogs>;
 beforeEach(() => {
   pending.length = 0;
   issueMock.mockClear();
+  reissueMock.mockClear();
   logs = captureLogs();
 });
 afterEach(() => logs.restore());
@@ -37,7 +43,25 @@ describe("POST /api/verify/resend", () => {
     expect(issueMock).toHaveBeenCalledWith(EMAIL);
     expect(text).not.toContain("jordan");
     expect(logs.text()).not.toContain(EMAIL);
-    expect(logs.text()).toContain("acme-corp.io");
+    expect(logs.text()).toContain('"by":"email","kind":"work"');
+  });
+
+  it("a handle resends the same answers after the response, never by email", async () => {
+    const res = await POST(jsonRequest(URL, { handle: HANDLE, email: EMAIL }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(reissueMock).not.toHaveBeenCalled();
+    await Promise.all(pending.splice(0).map((fn) => fn()));
+    expect(reissueMock).toHaveBeenCalledWith(HANDLE);
+    expect(issueMock).not.toHaveBeenCalled();
+    expect(logs.text()).not.toContain(HANDLE);
+  });
+
+  it("a badly shaped handle falls back to the email path", async () => {
+    const { res } = await call(jsonRequest(URL, { handle: "short", email: EMAIL }));
+    expect(res.status).toBe(200);
+    expect(reissueMock).not.toHaveBeenCalled();
+    expect(issueMock).toHaveBeenCalledWith(EMAIL);
   });
 
   it("same 200 for invalid and missing emails, without issuing", async () => {

@@ -58,7 +58,7 @@ import {
   validateSignup,
   type SignupErrors,
 } from "@/lib/signup-schema";
-import { rememberVerifyEmail } from "@/lib/verify";
+import { isTokenShape, rememberVerifyEmail, rememberVerifyHandle } from "@/lib/verify";
 import { AgeAnswer, Assent, ChoiceAnswer, MultiAnswer, PhoneAnswer, TextAnswer } from "./chat-answers";
 import { ArrowRight, ChevronLeft, Heart, Lock } from "@/components/icons";
 
@@ -357,8 +357,12 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
           bestie_type_count: local.data.bestieTypes.length,
           interest_count: local.data.interests.length,
         });
-        // /welcome offers "resend" without the address ever going in a URL.
+        // /welcome offers "resend" without the address ever going in a URL. The handle lets it
+        // ask for a new link for exactly these answers.
         rememberVerifyEmail(local.data.email);
+        const ok: unknown = await res.json().catch(() => null);
+        const handle = ok && typeof ok === "object" && "handle" in ok ? ok.handle : null;
+        if (isTokenShape(handle)) rememberVerifyHandle(handle);
         setPhase("done");
         startTyping();
         return; // keep the guard: this profile is saved

@@ -206,6 +206,7 @@ export const resendCopy = {
   emailLabel: "your email",
   emailPlaceholder: "you@work.com or you@school.edu",
   storedNote: "we'll send it to the email you just signed up with.",
+  linkNote: "we'll send it to the email this link was for.",
   submitLabel: "send me a new link",
   submittingLabel: "sending…",
   sentLabel: "sent",
