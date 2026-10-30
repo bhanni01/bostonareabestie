@@ -55,8 +55,10 @@ export async function verifyTurnstile(token: unknown, action: TurnstileAction): 
 
 async function check(token: unknown, action: TurnstileAction): Promise<TurnstileResult> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
-  if (!secret) {
-    logServer("warn", "turnstile_unconfigured", { action });
+  // A secret without a site key in this build means the forms can't get tokens at all: refusing
+  // would block everyone over a forgotten env var. The literal is inlined at build, like the client's.
+  if (!secret || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) {
+    logServer("warn", "turnstile_unconfigured", { action, secret: Boolean(secret) });
     return { ok: true, skipped: "unconfigured" };
   }
   if (typeof token !== "string" || token.length === 0 || token.length > TURNSTILE_TOKEN_MAX) {

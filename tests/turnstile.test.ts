@@ -20,6 +20,7 @@ function answer(fields: Record<string, unknown>, status = 200) {
 
 beforeEach(() => {
   vi.stubEnv("TURNSTILE_SECRET_KEY", SECRET);
+  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "0x4AAAAA-public-site-key");
   vi.stubEnv("VERCEL_ENV", "");
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(answer({}));
@@ -147,6 +148,13 @@ describe("verifyTurnstile: fail open, never throw", () => {
     await expect(verifyTurnstile(undefined, "signup")).resolves.toEqual({ ok: true, skipped: "unconfigured" });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(logs.text()).toContain("turnstile_unconfigured");
+  });
+
+  it("skips, even with a secret, when this build has no site key: the forms can't get tokens", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    await expect(verifyTurnstile(undefined, "signup")).resolves.toEqual({ ok: true, skipped: "unconfigured" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logs.text()).toContain('"secret":true');
   });
 
   it("fails open when siteverify doesn't answer within the timeout", async () => {

@@ -46,6 +46,7 @@ let logs: ReturnType<typeof captureLogs>;
 
 beforeEach(() => {
   vi.stubEnv("TURNSTILE_SECRET_KEY", "0x4AAAA-test-secret");
+  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "0x4AAAA-public-site-key");
   vi.stubEnv("VERCEL_ENV", "");
   verdict = "pass";
   fetchMock.mockReset();
@@ -202,8 +203,8 @@ describe("POST /api/verify/resend with Turnstile", () => {
     expect(issueMock).toHaveBeenCalledWith(EMAIL);
   });
 
-  it("skips the check entirely when no secret is configured", async () => {
-    vi.stubEnv("TURNSTILE_SECRET_KEY", "");
+  it.each(["TURNSTILE_SECRET_KEY", "NEXT_PUBLIC_TURNSTILE_SITE_KEY"])("skips the check entirely when %s is missing", async (name) => {
+    vi.stubEnv(name, "");
     const { res } = await resend({ email: EMAIL });
     expect(res.status).toBe(200);
     expect(siteverifyCalls()).toBe(0);
