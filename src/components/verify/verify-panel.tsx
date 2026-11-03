@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { verifyPage as copy } from "@/content/landing";
 import { tokenFromLocation } from "@/lib/link-handoff";
@@ -26,6 +27,9 @@ function Kicker({ text }: { text: string }) {
 }
 
 const noopSubscribe = () => () => {};
+
+/** Where a confirmed link goes: answers in and email confirmed, so the profile exists. */
+const ALL_SET_PATH = "/all-set";
 
 // The token, read once per page load from `#token=` (or an older `?token=` link). Kept here
 // because the address bar is cleared straight after, so a later read would find nothing.
@@ -56,10 +60,16 @@ export function VerifyPanel() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const busyRef = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (token !== undefined && (window.location.search || window.location.hash)) dropTokenFromUrl();
   }, [token]);
+
+  // A link worth confirming: fetch /all-set ahead, so the move after a success is instant.
+  useEffect(() => {
+    if (token) router.prefetch(ALL_SET_PATH);
+  }, [token, router]);
 
   function show(next: State) {
     setState(next);
@@ -86,6 +96,9 @@ export function VerifyPanel() {
           : null;
       if (status) {
         show({ kind: "result", status, ...(status === "expired" ? { linkToken: token } : {}) });
+        // replace, not push: Back must not land on the spent confirm button. The verified
+        // result stays on screen, with a link, until /all-set takes over.
+        if (status === "verified") router.replace(ALL_SET_PATH);
       } else {
         // Errors keep focus on the button; the alert region announces them.
         setState({
@@ -121,32 +134,15 @@ export function VerifyPanel() {
         </p>
 
         {verified ? (
-          <>
-            <ol className="glass-card mt-8 flex flex-col gap-5 rounded-[32px] p-5 sm:p-7">
-              {copy.nextSteps.map((step, i) => (
-                <li key={step.title} className="flex gap-4">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-bestie-ink font-display text-lg font-semibold text-bestie-paper"
-                  >
-                    {i + 1}
-                  </span>
-                  <div>
-                    <h2 className="font-bold text-bestie-ink">{step.title}</h2>
-                    <p className="mt-1 leading-relaxed text-bestie-ink-soft">{step.body}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-8 text-center">
-              <Link
-                href="/"
-                className="inline-flex h-[46px] items-center rounded-full bg-bestie-ink px-6 font-bold text-bestie-paper transition hover:bg-bestie-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-ink motion-reduce:transition-none"
-              >
-                {copy.homeLabel}
-              </Link>
-            </div>
-          </>
+          <div className="mt-8 text-center">
+            <Link
+              href={ALL_SET_PATH}
+              replace
+              className="inline-flex h-[46px] items-center rounded-full bg-bestie-ink px-6 font-bold text-bestie-paper transition hover:bg-bestie-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-ink motion-reduce:transition-none"
+            >
+              {copy.allSetLink}
+            </Link>
+          </div>
         ) : (
           <div className="glass-card mt-8 rounded-[32px] p-5 sm:p-7">
             <h2 className="mb-3 font-bold text-bestie-ink">{copy.resendHeading}</h2>

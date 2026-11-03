@@ -2,7 +2,8 @@
 
 Landing page and signup funnel for a friend-matching service in Boston. A visitor enters an email on
 `/`, lands on `/signup` with the email prefilled, fills in a short profile, and ends on `/welcome`,
-which asks them to confirm the email from a link we send. Any valid email works, gmail included.
+which asks them to confirm the email from a link we send. Confirming lands them on `/all-set`, which
+promises their first intro by text on the coming Thursday. Any valid email works, gmail included.
 The form encourages a work or school email because it gives us more context for matching.
 
 Built with Next.js 16.4 (App Router, Turbopack, Cache Components), React 19.3, TypeScript 5.9 strict

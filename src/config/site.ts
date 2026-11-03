@@ -10,7 +10,7 @@ export const site = {
   city: "boston",
   tagline: "a friend that texts you new friends",
   description:
-    "Meet verified friends in Boston. Sign up with any email (work or school works best), tell us what kind of friend you want, and get an intro every Wednesday.",
+    "Meet verified friends in Boston. Sign up with any email (work or school works best), tell us what kind of friend you want, and get an intro every Thursday.",
   themeColor: "#ebe4f7",
   // Mirrors the --bestie-* tokens in src/app/globals.css for code that can't read CSS
   // variables (generated icons, OG image, favicon script). Change both together.

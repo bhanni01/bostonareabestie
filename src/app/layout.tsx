@@ -42,7 +42,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${caveat.variable} antialiased`}>
+    // data-scroll-behavior: globals.css scrolls smoothly for in-page links; this tells Next to
+    // jump, not glide, to the top on route changes (like /verify to /all-set).
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${fraunces.variable} ${caveat.variable} antialiased`}
+    >
       <body className="min-h-dvh">
         <a
           href="#main"

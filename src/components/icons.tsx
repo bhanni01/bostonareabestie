@@ -1,4 +1,4 @@
-// Lucide-style stroke icons for the /signup chat.
+// Lucide-style stroke icons for the /signup chat and /all-set.
 // Decorative: every one is aria-hidden, so the button or link around it carries the accessible name.
 
 import type { ReactNode } from "react";
@@ -108,6 +108,60 @@ export function X(props: IconProps) {
     <Svg {...props}>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </Svg>
+  );
+}
+
+// /all-set: the date pill and the "what happens next" list.
+
+export function Calendar(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 2v4" />
+      <path d="M16 2v4" />
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M3 10h18" />
+    </Svg>
+  );
+}
+
+export function MessageCircle(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+    </Svg>
+  );
+}
+
+export function ArrowLeftRight(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3 4 7l4 4" />
+      <path d="M4 7h16" />
+      <path d="m16 21 4-4-4-4" />
+      <path d="M20 17H4" />
+    </Svg>
+  );
+}
+
+export function Smile(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <path d="M9 9h.01" />
+      <path d="M15 9h.01" />
+    </Svg>
+  );
+}
+
+export function BellRing(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+      <path d="M22 8c0-2.3-.8-4.3-2-6" />
+      <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+      <path d="M4 2C2.8 3.7 2 5.7 2 8" />
     </Svg>
   );
 }

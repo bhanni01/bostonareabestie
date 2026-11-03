@@ -6,7 +6,7 @@ export const hero = {
   kicker: "boston area bestie",
   headline: "find your bestie in boston",
   pitch:
-    "our ai agent introduces you to verified friends every wednesday. every email is verified, so everyone here is real.",
+    "our ai agent introduces you to verified friends every thursday. every email is verified, so everyone here is real.",
   microcopy: "free · 18+ · friends only",
 } as const;
 
@@ -46,7 +46,7 @@ export const howItWorks = {
       body: "who you want to meet, which neighborhood you live in, how you spend a saturday.",
     },
     {
-      title: "get introduced on bestie wednesday",
+      title: "get introduced on bestie thursday",
       body: "we text you an intro to a verified friend who'd pick you too.",
     },
   ],
@@ -134,7 +134,7 @@ export const signupPage = {
   title: "tell us about your kind of bestie",
   kicker: "step 2 of 2",
   heading: "tell us about your kind of bestie",
-  intro: "takes about a minute. we use this to pick your wednesday intros.",
+  intro: "takes about a minute. we use this to pick your thursday intros.",
   homeLabel: "home",
   form: {
     emailLabel: "your email",
@@ -192,8 +192,8 @@ export const welcomePage = {
       body: `open the email from boston area bestie and tap “confirm my email”. the link works once and expires in ${VERIFY_TTL_MINUTES} minutes.`,
     },
     {
-      title: "bestie wednesday",
-      body: "intros go out by text on wednesdays, to someone who'd pick you too.",
+      title: "bestie thursday",
+      body: "intros go out by text on thursdays, to someone who'd pick you too.",
     },
   ],
   resendHeading: "didn't get it?",
@@ -231,9 +231,10 @@ export const verifyPage = {
   button: "confirm my email",
   submitting: "confirming…",
   results: {
+    // Shown only for the moment before the page moves on to /all-set.
     verified: {
       heading: "you're verified",
-      body: "your email is confirmed. here's what happens next.",
+      body: "your email is confirmed. taking you to what happens next…",
     },
     expired: {
       heading: "this link expired",
@@ -248,12 +249,7 @@ export const verifyPage = {
       body: "it may be missing a piece. open the link straight from the email, or get a new one below.",
     },
   },
-  nextSteps: [
-    {
-      title: "intros on wednesdays",
-      body: "every wednesday we text you an intro to a verified friend who'd pick you too.",
-    },
-  ],
+  allSetLink: "see what happens next",
   resendHeading: "send me a new link",
   errors: {
     rateLimited: "whoa, that's a lot of taps. give it a minute, then try again.",
@@ -261,5 +257,28 @@ export const verifyPage = {
     server: "something broke on our end. your link still works, so give it another try.",
     network: "we couldn't reach the server. check your connection and try again.",
   },
+} as const;
+
+// /all-set: where /verify sends people once the link is confirmed. By then every question is
+// answered and the email is confirmed, so the answers are a real profile (migration 007).
+export const allSetPage = {
+  title: "you're in",
+  kicker: "you're in!",
+  heading: "your first match lands this thursday",
+  // The date pill. The server can't know the visitor's "today", so it says "this thursday"
+  // until the browser works out the date (src/lib/next-thursday.ts).
+  datePending: "this thursday",
+  dateLabel: (monthDay: string) => `thursday, ${monthDay}`,
+  messagesLabel: "a message from bestie",
+  messages: ["email confirmed, answers saved", "now i go find your people"],
+  nextHeading: "what happens next",
+  // `icon` picks the step's icon in src/app/all-set/page.tsx. Bodies fit one line at 375px.
+  nextSteps: [
+    { icon: "text", title: "one intro, by text", body: "we text you one intro on thursday" },
+    { icon: "mutual", title: "it's mutual", body: "they'd pick you too" },
+    { icon: "hi", title: "say hi", body: "reply to the text to say hi" },
+    { icon: "notify", title: "keep texts on", body: "intros only come by text" },
+  ],
   homeLabel: "back home",
+  homeAria: "back to home",
 } as const;

@@ -533,8 +533,9 @@ notify pgrst, 'reload schema';
 5. **Check after deploy:**
    - Sign up with your own work email. `/welcome` says "check your inbox". The email arrives
      from `Boston Area Bestie <verify@bostonareabestie.com>`; replying goes to hello@.
-   - Open the link: you see a "confirm my email" button, not "you're verified". Tap it:
-     "you're verified", and the address bar shows `/verify` with no token.
+   - Open the link: you see a "confirm my email" button, not "you're verified". Tap it: the page
+     moves to `/all-set` ("your first match lands this thursday", with the date), and Back does
+     not return to the confirm button.
    - Open the same link again and tap: "this link was already used".
    - In Supabase: `select email_verified_at from signups where email = '<you>';` is set.
    - Vercel > Logs: `verify_email_sent` with `"status":200`. If you see

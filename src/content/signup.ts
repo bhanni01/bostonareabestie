@@ -154,7 +154,7 @@ export const chatCopy = {
   lines: {
     greeting: [
       "hey! i'm bestie",
-      "every wednesday i text you an intro to someone in boston who'd make a great friend",
+      "every thursday i text you an intro to someone in boston who'd make a great friend",
     ],
     email: ["a few quick q's first, mostly taps", "what's your email? work or school works best, it helps me match you"],
     firstNameFirst: ["a few quick q's first, mostly taps. what should i call you?"],
@@ -203,7 +203,7 @@ export const chatCopy = {
     done: (name: string, email: string) => [
       `that's everything, ${name}!`,
       `i just emailed a link to ${email}. tap it within ${VERIFY_TTL_MINUTES} minutes to confirm it's you`,
-      "then you're in. your first intro lands on a wednesday",
+      "then you're in. your first intro lands on a thursday",
     ],
   },
 

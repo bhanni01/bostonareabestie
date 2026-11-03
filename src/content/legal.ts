@@ -82,7 +82,7 @@ const terms: LegalDoc = {
       id: "how-it-works",
       heading: "4. how introductions work",
       blocks: [
-        "Based on the preferences you share, we suggest introductions to other members, usually by text message on Wednesdays. Introductions are mutual: we only connect two people when both would welcome it. If you do not want to be introduced to a particular member again, email " + email + " and we will stop.",
+        "Based on the preferences you share, we suggest introductions to other members, usually by text message on Thursdays. Introductions are mutual: we only connect two people when both would welcome it. If you do not want to be introduced to a particular member again, email " + email + " and we will stop.",
         "We decide who to introduce, and when, at our discretion. We do not promise any number of introductions, any particular match, or that any friendship will result, and we may change, pause or stop offering any part of the Service at any time.",
       ],
     },
