@@ -1,39 +1,55 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteHeader } from "@/components/landing/site-header";
 import { site } from "@/config/site";
-import { careersPage } from "@/content/landing";
+import { careersCopy, roles } from "@/content/careers";
+import { sourceSerif } from "../fonts";
 
 export const metadata: Metadata = {
   title: `careers | ${site.name}`,
-  description: `Jobs at ${site.name}.`,
+  description: `Open roles at ${site.name} in Boston: growth and member of technical staff.`,
   alternates: { canonical: "/careers" },
   openGraph: {
     type: "website",
     url: "/careers",
     siteName: site.name,
     title: `careers | ${site.name}`,
-    description: `Jobs at ${site.name}.`,
+    description: `Open roles at ${site.name} in Boston: growth and member of technical staff.`,
   },
 };
 
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
+
+// Just the list. Each role's full description lives on /careers/[role].
 export default function CareersPage() {
   return (
-    <main id="main" className="grid min-h-dvh place-items-center px-4 py-16 sm:px-6">
-      <div className="max-w-md text-center">
-        <p className="font-hand text-2xl text-bestie-accent-strong">{careersPage.kicker}</p>
-        <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-balance text-bestie-ink lowercase sm:text-5xl">
-          {careersPage.heading}
+    <div className={`${sourceSerif.className} flex min-h-dvh flex-col bg-bestie-paper`}>
+      <SiteHeader />
+      <main id="main" className="mx-auto w-full max-w-[46rem] flex-1 px-4 py-12 sm:px-6 sm:py-16">
+        <h1 className="text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.02em] text-balance text-bestie-ink sm:text-5xl">
+          {careersCopy.heading}
         </h1>
-        <p className="mt-4 leading-relaxed text-bestie-ink-soft">
-          {careersPage.body}
-        </p>
-        <Link
-          href="/"
-          className="mt-8 inline-flex rounded-full bg-bestie-ink px-6 py-3 font-semibold text-bestie-paper hover:bg-bestie-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong"
-        >
-          {careersPage.homeLabel}
-        </Link>
-      </div>
-    </main>
+        <p className="mt-4 text-lg leading-relaxed text-pretty text-bestie-ink-soft">{careersCopy.intro}</p>
+
+        <h2 className="mt-12 text-2xl font-semibold text-bestie-ink">{careersCopy.rolesHeading}</h2>
+        <ul role="list" className="mt-4 border-t border-bestie-ink/15">
+          {roles.map((role) => (
+            <li key={role.slug} className="border-b border-bestie-ink/15">
+              <Link
+                href={`/careers/${role.slug}`}
+                className={`group flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-sm py-4 ${focusRing}`}
+              >
+                <span className="text-xl font-medium text-bestie-ink underline-offset-4 group-hover:underline">{role.title}</span>
+                <span className="text-bestie-ink-soft">
+                  {role.location} · {role.type}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

@@ -62,6 +62,10 @@ const nextConfig: NextConfig = {
       { source: "/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // An old or no-JavaScript /signup?email= link: never send the full address to another site.
       { source: "/signup", headers: [{ key: "Referrer-Policy", value: "same-origin" }] },
+      // The share-permission link carries a one-time code after #, same as /verify.
+      { source: "/share-ok", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // /admin sets same-origin itself, but these config headers replace a route's own, so say it here too.
+      { source: "/admin/:path*", headers: [{ key: "Referrer-Policy", value: "same-origin" }] },
     ];
   },
 };

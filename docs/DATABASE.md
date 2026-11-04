@@ -69,8 +69,9 @@ This is the original table. A new project runs it, then the migrations in order:
 [`002_email_verification.sql`](migrations/002_email_verification.sql),
 [`003_chat_signup.sql`](migrations/003_chat_signup.sql) (see "Migration: chat signup answers"),
 [`005_gender_age.sql`](migrations/005_gender_age.sql),
-[`006_life_stage.sql`](migrations/006_life_stage.sql) (see "Migration: life stage") and
-[`007_security_fixes.sql`](migrations/007_security_fixes.sql) (see "Migration: security fixes").
+[`006_life_stage.sql`](migrations/006_life_stage.sql) (see "Migration: life stage"),
+[`007_security_fixes.sql`](migrations/007_security_fixes.sql) (see "Migration: security fixes") and
+[`008_matching.sql`](migrations/008_matching.sql) (see "Migration: matching").
 
 ### App validation vs. the CHECKs
 
@@ -553,6 +554,64 @@ notify pgrst, 'reload schema';
    can POST their address to `/api/verify/resend`), or accept that the privacy policy now says
    unverified signups are deleted after 7 days. Then set `VERIFY_RETENTION_MODE` = `delete`
    (Production) and redeploy.
+
+## Migration: matching
+
+Weekly intros from `/admin`, by email, with each member's email and phone shown to their match.
+SQL: [`docs/migrations/008_matching.sql`](migrations/008_matching.sql). Needs 002 to 007.
+
+Run order:
+1. Deploy the code first. The signup chat then tells new people "your matches will see your first
+   name, age, email and phone" before they submit. Nothing outside `/admin` reads 008, and `/admin`
+   says "run migration 008" until it runs.
+2. Run 008 in Supabase > SQL Editor. Safe to run twice.
+3. Don't run 007 again after this: it would put back its own `consume_email_verification`
+   without the stamp below. If you do, run 008 again.
+
+| Change | Why |
+| --- | --- |
+| `signups.matching_paused` | `true` keeps someone out of every round ("pause my intros"). |
+| `signups.contact_share_ok_at` | When the person agreed that matches see their email and phone. Only stamped members are matched. `consume_email_verification` now stamps it when a new signup's link is clicked (a resubmission keeps the first stamp; old links without answers don't stamp). Members from before click the single-use link in the policy-update email. |
+| `signups_with_age` | Recreated so the view shows the two new columns. |
+| `match_rounds` | One per "make this week's matches". `floor` and `p95` are the percent constants. A partial unique index allows one `draft` at a time. `sent_at` is the first send; the first round with one holds the frozen constants every later round reuses. `status` turns `sent` when no intro is left draft, sending or failed. `sat_out` lists pool members the matcher left without an intro. |
+| `match_intros` | `kind` pair or group, `size` (members when made; the server refuses to send once a deletion leaves fewer), `score`, `percent`, `reasons`, `status` draft, removed, sending, sent or failed. `claimed_at` is the first send attempt, `last_try_at` the latest, `resend_id` and a short `error` code. No email or phone. |
+| `match_intro_members` | Who is in each intro. Unique on (round, signup), so nobody is in two intros of one round. |
+| `match_pairs` | Every pair ever introduced, smaller id first, written on send. A group of n writes n(n-1)/2 rows. The matcher never repeats one. |
+| `share_consent_tokens` | The policy-update links. SHA-256 only, single use, 7 days. |
+| cascades | Deleting a signup deletes its intro memberships, pairs and tokens. |
+
+RPCs, all `security invoker`, callable by `service_role` only:
+
+| Function | Answers |
+| --- | --- |
+| `create_match_round(run jsonb)` | The new round id. Raises `round_exists` if a draft is open, `bad_intro` for a pair that isn't 2 people or a group that isn't 3 to 5. All or nothing. |
+| `set_match_intro_removed(id, removed)` | `true`, or `false` when the intro is sending, sent or not in the open round. |
+| `discard_match_round(id)` | `true`, or `false` once any intro is sending or sent. |
+| `claim_match_intro(id)` | `true` only for the one caller that won: a draft or failed intro, or one stuck in `sending` whose last try is over 5 minutes old and whose first claim is under 24 hours old (Resend still dedupes the idempotency key). Older stuck rows wait for a hand check. |
+| `finish_match_intro(id, resend_id)` | `true` if it was sending. Marks it sent, writes its pairs, closes the round when done. |
+| `fail_match_intro(id, code)` | `true` if it was sending. A stuck row can be marked failed by hand this way, then removed. |
+| `list_share_consent_needed(limit)` | Verified, unpaused, unstamped members never sent a link: `id, email, first_name`. |
+| `consume_share_token(hash)` | `ok`, `used`, `expired` or `invalid`. `ok` stamps `contact_share_ok_at`. |
+| `count_match_emails_today()` | Intro recipients claimed or sent today plus links made today, Boston's date, for the daily Resend cap. |
+| `match_priority_ids()` | Who goes first next round: the last closed round's `sat_out` plus members of its intros that never sent. |
+
+Check it took:
+
+```sql
+select proname from pg_proc
+where proname in ('create_match_round','claim_match_intro','finish_match_intro',
+  'fail_match_intro','consume_share_token','count_match_emails_today',
+  'match_priority_ids');
+select count(*) filter (where contact_share_ok_at is not null) as can_match,
+  count(*) filter (where contact_share_ok_at is null) as need_opt_in
+from public.signups where email_verified_at is not null and not matching_paused;
+select has_table_privilege('anon', 'public.match_intros', 'select') as anon_can_read;
+```
+
+Six rows, then the two counts (right after the run, every verified member needs the opt-in), then
+`false`.
+
+To pause someone: `update public.signups set matching_paused = true where email = '...';`
 
 ## Migration: security fixes
 

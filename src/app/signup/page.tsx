@@ -5,7 +5,6 @@ import { site } from "@/config/site";
 import { signupPage } from "@/content/landing";
 import { chatCopy } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
-import { hanken } from "../fonts";
 import { SignupEntry } from "./signup-entry";
 
 export const metadata: Metadata = {
@@ -29,13 +28,12 @@ export default function SignupPage({ searchParams }: { searchParams: SearchParam
   return (
     <main
       id="main"
-      className={`${hanken.variable} sm:flex sm:min-h-dvh sm:items-center sm:justify-center sm:p-6`}
+      className="sm:flex sm:min-h-dvh sm:items-center sm:justify-center sm:p-6"
     >
       <h1 className="sr-only">{signupPage.heading}</h1>
       <Link
         href="/"
         className="absolute top-8 left-10 hidden rounded-md font-display text-2xl font-semibold tracking-tight text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bestie-ink lg:block"
-        style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
       >
         {site.name}
       </Link>
@@ -66,10 +64,10 @@ function ChatSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(46_26_79/0.55)] sm:ring-1 sm:ring-white/70"
+      className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(8_40_58/0.55)] sm:ring-1 sm:ring-white/70"
     >
       <div className="h-[92px] border-b border-bestie-ink/10 bg-bestie-paper/80" />
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col justify-end gap-2 p-4">
         {[0, 1].map((i) => (
           <div key={i} className="h-11 w-3/4 animate-pulse rounded-[20px] bg-bestie-paper/80 motion-reduce:animate-none" />
         ))}

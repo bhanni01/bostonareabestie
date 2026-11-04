@@ -12,7 +12,6 @@ import {
 } from "@/components/icons";
 import { site } from "@/config/site";
 import { allSetPage as copy, hero } from "@/content/landing";
-import { hanken } from "../fonts";
 import { NextThursday } from "./next-thursday";
 
 // Where /verify sends people once their link is confirmed: every question answered, email
@@ -91,12 +90,11 @@ export default function AllSetPage() {
   return (
     <main
       id="main"
-      className={`${hanken.variable} sm:flex sm:min-h-dvh sm:items-center sm:justify-center sm:p-6`}
+      className="sm:flex sm:min-h-dvh sm:items-center sm:justify-center sm:p-6"
     >
       <Link
         href="/"
         className="absolute top-8 left-10 hidden min-h-11 items-center rounded-md font-display text-2xl font-semibold tracking-tight text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bestie-ink lg:inline-flex"
-        style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
       >
         {site.name}
       </Link>
@@ -104,7 +102,7 @@ export default function AllSetPage() {
         {hero.microcopy}
       </p>
 
-      <div className="chat-surface flex min-h-dvh flex-col font-chat text-bestie-ink sm:min-h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:overflow-hidden sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(46_26_79/0.55)] sm:ring-1 sm:ring-white/70">
+      <div className="chat-surface flex min-h-dvh flex-col font-chat text-bestie-ink sm:min-h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:overflow-hidden sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(8_40_58/0.55)] sm:ring-1 sm:ring-white/70">
         <header className="sticky top-0 z-10 border-b border-bestie-ink/10 bg-bestie-paper/80 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Link href="/" aria-label={copy.homeAria} className={iconButton}>

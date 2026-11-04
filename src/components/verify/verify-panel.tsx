@@ -18,7 +18,6 @@ type State =
 
 const headingClass =
   "mt-3 text-center font-display text-[clamp(2.5rem,9vw,4.25rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-balance text-bestie-ink lowercase focus:outline-none";
-const headingStyle = { fontVariationSettings: '"SOFT" 100, "WONK" 1' } as const;
 
 function Kicker({ text }: { text: string }) {
   return (
@@ -126,7 +125,7 @@ export function VerifyPanel() {
     return (
       <section aria-labelledby="verify-heading">
         <Kicker text={verified ? copy.kickerVerified : copy.kicker} />
-        <h1 id="verify-heading" ref={headingRef} tabIndex={-1} className={headingClass} style={headingStyle}>
+        <h1 id="verify-heading" ref={headingRef} tabIndex={-1} className={headingClass}>
           {result.heading}
         </h1>
         <p className="mx-auto mt-4 max-w-md text-center text-base leading-relaxed text-pretty text-bestie-ink-soft sm:text-lg">
@@ -157,7 +156,7 @@ export function VerifyPanel() {
   return (
     <section aria-labelledby="verify-heading">
       <Kicker text={copy.kicker} />
-      <h1 id="verify-heading" ref={headingRef} tabIndex={-1} className={headingClass} style={headingStyle}>
+      <h1 id="verify-heading" ref={headingRef} tabIndex={-1} className={headingClass}>
         {copy.heading}
       </h1>
       <p className="mx-auto mt-4 max-w-md text-center text-base leading-relaxed text-pretty text-bestie-ink-soft sm:text-lg">

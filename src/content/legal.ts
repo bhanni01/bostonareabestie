@@ -18,6 +18,8 @@ export type LegalDoc = {
 const { entity, email, governingState, venue } = site.legal;
 const name = site.name;
 const domain = site.domain;
+// Intro emails come from this address (MATCH_FROM_EMAIL in src/lib/server/intro-email.ts).
+const introFrom = `bestie@${domain}`;
 
 // Assent happens where the notice is: the send/skip buttons at the end of the /signup chat sit
 // next to "by tapping send or skip you agree to our terms of service" (src/content/signup.ts).
@@ -28,7 +30,7 @@ const terms: LegalDoc = {
   title: "terms of service",
   summary: `The agreement between you and ${entity} for using ${name}.`,
   intro: [
-    `These Terms of Service ("Terms") are a binding agreement between you and ${entity} ("${entity}", "we", "us" or "our"), which operates ${name} at ${domain}, the related sign-up pages, and the text-message service that sends you introductions (together, the "Service").`,
+    `These Terms of Service ("Terms") are a binding agreement between you and ${entity} ("${entity}", "we", "us" or "our"), which operates ${name} at ${domain}, the related sign-up pages, and the email service (and, later, text messages) that sends you introductions (together, the "Service").`,
     `You accept these Terms when you tap a button next to a notice that links to them, such as the send or skip button at the end of sign-up, and each time you use the Service after that. If you do not agree, do not sign up or use the Service. Please also read our Privacy Policy, which explains how we handle your information.`,
     `IMPORTANT: Section 18 requires most disputes between you and us to be resolved by individual binding arbitration, not in court, and waives your right to a jury trial and to take part in a class action. You can opt out of arbitration within 30 days, as explained in Section 19.`,
   ],
@@ -40,7 +42,7 @@ const terms: LegalDoc = {
         {
           list: [
             `"Member" means anyone who has signed up for the Service, including you.`,
-            `"Introduction" means a suggestion, usually by text message, that you and another member meet.`,
+            `"Introduction" means an email we send to you and one or more other members suggesting that you meet.`,
             `"Your content" means the information you give us, as described in Section 9.`,
           ],
         },
@@ -82,7 +84,9 @@ const terms: LegalDoc = {
       id: "how-it-works",
       heading: "4. how introductions work",
       blocks: [
-        "Based on the preferences you share, we suggest introductions to other members, usually by text message on Thursdays. Introductions are mutual: we only connect two people when both would welcome it. If you do not want to be introduced to a particular member again, email " + email + " and we will stop.",
+        `We suggest introductions based on the preferences both you and the other member gave us, such as who you want to meet, the age range you chose, your neighborhood, how far you would travel and your interests. Introductions are mutual: we only introduce members who each fit the other's stated preferences. We send introductions by email from ${introFrom}, usually on Thursdays; we may also send them by text message in the future.`,
+        `Each introduction email goes to everyone in that introduction and shows each person's first name, age (never the birth date), pronouns, neighborhood, email address and phone number, plus their intro question if they wrote one and why we think you would get along. By joining, you agree that the members you are introduced to will see these details about you. If you joined before November 3, 2026, we will not include you in introductions until you agree to this by tapping the link in the email we send you about it.`,
+        "To pause or stop introductions, email " + email + " or reply to an introduction email. If you do not want to be introduced to a particular member again, email " + email + " and we will stop.",
         "We decide who to introduce, and when, at our discretion. We do not promise any number of introductions, any particular match, or that any friendship will result, and we may change, pause or stop offering any part of the Service at any time.",
       ],
     },
@@ -90,12 +94,12 @@ const terms: LegalDoc = {
       id: "texts",
       heading: "5. text messages",
       blocks: [
-        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including introductions and other account messages. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
+        `When you give us your mobile number and check the consent box, you agree to receive recurring text messages from ${name} at that number, including account messages and, if we start sending them by text, introductions. Messages may be sent using automated technology. We will not send you marketing texts unless you separately agree to them.`,
         {
           list: [
             "Message frequency varies.",
             "Message and data rates may apply, based on your mobile plan.",
-            "Reply STOP, or a similar word such as QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE or OPT OUT, at any time to stop receiving messages. You can also opt out by emailing " + email + ". We will send one message confirming that you have opted out and will honor your request promptly. Because introductions are sent by text, opting out means you will not receive new introductions.",
+            "Reply STOP, or a similar word such as QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE or OPT OUT, at any time to stop receiving messages. You can also opt out by emailing " + email + ". We will send one message confirming that you have opted out and will honor your request promptly. Opting out of texts does not stop introductions, which we send by email, and members you are introduced to still see your phone number. To pause introductions, email " + email + ".",
             "Reply HELP for help, or email " + email + ".",
             "Carriers are not liable for delayed or undelivered messages.",
           ],
@@ -117,6 +121,7 @@ const terms: LegalDoc = {
             "ask anyone for money, financial information or other sensitive personal information;",
             "impersonate any person, or misrepresent your age, employer, school or identity;",
             "record, photograph or film other members without their permission, or share other members' personal information, contact details or messages without their permission;",
+            "use the contact details you get in an introduction for anything other than getting to know that member, such as adding them to mailing lists, group chats or marketing;",
             "use the Service for anything illegal, or encourage others to break the law;",
             "scrape, copy, reverse engineer, overload or interfere with the Service, or use bots or automated means to access it; or",
             "try to get around any suspension, removal or technical limit we put in place, including by opening another account.",
@@ -153,7 +158,7 @@ const terms: LegalDoc = {
       heading: "9. your content",
       blocks: [
         `"Your content" means the information you give us, such as your first name, neighborhood, preferences, the interests you type in, your answer about your perfect Saturday, and your intro question. You keep ownership of your content.`,
-        `You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing parts of your profile with members you are introduced to. Your photos and selfie are covered by this license only for running the face check and keeping the community safe, as our Privacy Policy describes: we do not show them to other members, use them in marketing, or sell them. This license ends when your content is deleted from our systems, except for copies we must keep by law or that remain in routine backups for a limited time.`,
+        `You give ${entity} a non-exclusive, royalty-free, worldwide license to host, store, use, copy and display your content only as needed to operate, improve and protect the Service, including sharing your profile and contact details with members you are introduced to, as Section 4 describes. This license ends when your content is deleted from our systems, except for copies we must keep by law or that remain in routine backups for a limited time.`,
         "You promise that your content is accurate, belongs to you or you have the right to share it, and does not break the law or anyone else's rights.",
       ],
     },
@@ -196,7 +201,7 @@ const terms: LegalDoc = {
       id: "disclaimers",
       heading: "15. disclaimers",
       blocks: [
-        `THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE." TO THE FULLEST EXTENT ALLOWED BY LAW, ${entity.toUpperCase()} DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, SECURE OR ERROR-FREE, THAT THE EMAIL OR FACE CHECK WILL BE ACCURATE, OR THAT ANY INTRODUCTION WILL BE SUITABLE OR SAFE. WE MAKE NO PROMISE ABOUT THE CONDUCT OF ANY MEMBER.`,
+        `THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE." TO THE FULLEST EXTENT ALLOWED BY LAW, ${entity.toUpperCase()} DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, SECURE OR ERROR-FREE, THAT THE EMAIL CHECK WILL CONFIRM WHO ANY MEMBER IS, OR THAT ANY INTRODUCTION WILL BE SUITABLE OR SAFE. WE MAKE NO PROMISE ABOUT THE CONDUCT OF ANY MEMBER.`,
       ],
     },
     {
@@ -261,7 +266,7 @@ const privacy: LegalDoc = {
   title: "privacy policy",
   summary: `What ${name} collects, why, who we share it with, and the choices you have.`,
   intro: [
-    `This Privacy Policy explains how ${entity} ("we", "us" or "our") handles personal information when you use ${name}, including ${domain}, our sign-up pages and our text-message service (the "Service"). It applies together with our Terms of Service.`,
+    `This Privacy Policy explains how ${entity} ("we", "us" or "our") handles personal information when you use ${name}, including ${domain}, our sign-up pages and the introductions we send by email (and, later, by text) (the "Service"). It applies together with our Terms of Service.`,
   ],
   sections: [
     {
@@ -271,18 +276,19 @@ const privacy: LegalDoc = {
         "Information you give us:",
         {
           list: [
-            "Email address: any email address you choose, used to confirm you are a real person and to contact you about your account. We also note whether it is a school (.edu), work or personal address, and use that for matching. We never email your coworkers or classmates.",
+            "Email address: any email address you choose, used to confirm you are a real person, to send you introductions and to contact you about your account. Members you are introduced to see it in the introduction email. We also note whether it is a school (.edu), work or personal address, and use that for matching. We never email your coworkers or classmates.",
             "Life stage: where you are in life and whether you are open to meeting people at a different stage, used for matching. If you sign up with a school email, we ask whether you are a student or a working professional. If you sign up with a personal email, we ask whether you are in college, a working professional or something else. If you sign up with a work email, we treat you as a working professional and do not ask.",
             "Email confirmation records: whether and when you confirmed your email, and for each confirmation link we send, a one-way hash of its code (never the code itself), when it was sent, when it expires and whether it was used. Until you confirm, the answers you sent are kept with that link and only become your profile when you confirm it.",
-            "Mobile phone number: used to text you introductions and account messages.",
+            "Mobile phone number: shown to members you are introduced to, so they can reach you, and used to text you account messages and, if we start sending them by text, introductions.",
             "First name: shown to members you are introduced to.",
             "Birthday: used to confirm you are 18 or older and to work out your age for matching. Members you are introduced to may see your age, never your birth date.",
             "Gender and pronouns: used to make introductions mutual (we only introduce you to people who chose to meet your gender, and you only meet the genders you chose) and to refer to you correctly in your intro. Members you are introduced to see your pronouns.",
-            "Neighborhood and how far you would travel: used to suggest friends near you.",
+            "Neighborhood and how far you would travel: used to suggest friends near you. Members you are introduced to see your neighborhood.",
             "Friend preferences: who you would like to meet and the age range you would like them to be, the kinds of friends you are looking for, your interests (including any you type in), how long you have lived in Boston, whether you prefer one-on-one or group plans, your social energy, when you are usually free, how often you would like to meet, whether you tend to make the plans, and your optional answer about your perfect Saturday.",
             "Life updates (optional): if you choose to tell us, things like a new job, a new baby or being recently single, used only to suggest friends in a similar season of life.",
             "Your intro question (optional): a question you would like a new friend to ask you. We include it in your introductions, so members you are introduced to see it.",
-            "Confirmations: that you agreed to receive texts, with the time you agreed.",
+            "Confirmations: that you agreed to receive texts, with the time you agreed, and when you agreed that members you are introduced to may see your profile and contact details (when you confirmed your email, or, if you joined earlier, when you tapped the link in our email asking you). For that link we keep only a one-way hash of its code.",
+            "Introduction records: each round of introductions, who was in each introduction, its match score and reasons, whether and when the email was sent, and which members have already been introduced, so we do not introduce the same people twice.",
             "Messages you send us, for example by text or email.",
           ],
         },
@@ -293,7 +299,7 @@ const privacy: LegalDoc = {
             "Bot check: when you send the sign-up form or ask for a new confirmation link, Cloudflare Turnstile checks signals from your browser and device to tell people from bots. Cloudflare says Turnstile does not read what you type into the form. We only receive a pass or fail. See Cloudflare's Turnstile Privacy Addendum at https://www.cloudflare.com/turnstile-privacy-policy/.",
             "Campaign information: if you arrive from an ad or a tracked link, the campaign parameters in the address (utm_source, utm_medium, utm_campaign, utm_content, utm_term) and ad click identifiers (gclid, gbraid, wbraid, fbclid, ttclid, sccid). These are kept in your browser's local storage and sent to us when you submit your email and when you sign up, so we can tell which campaigns bring people in.",
             "The page that referred you to us, and your browser's user-agent string (browser and device type).",
-            `IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load, and the sign-up page address contains your email. The confirmation page address contains your one-time link code, which stops working once used or after ${VERIFY_TTL_MINUTES} minutes.`,
+            `IP address: used briefly in memory to limit repeated form submissions and prevent abuse. We do not save it with your account. Our hosting provider may keep short-lived server logs for security and reliability. These include IP addresses and the addresses of pages you load. We do not put your email in page addresses. The one-time codes in our confirmation and permission links sit after the "#" in the link, a part your browser never sends to servers, so they do not reach these logs.`,
           ],
         },
       ],
@@ -305,8 +311,8 @@ const privacy: LegalDoc = {
         {
           list: [
             "To create and verify your account and keep it secure, including emailing you a link to confirm your email address.",
-            "To suggest and send introductions that match your preferences.",
-            "To text and email you about introductions, your account and changes to the Service.",
+            "To suggest and send introductions that match your preferences and those of the members you are introduced to.",
+            "To email you introductions, and to email or text you about your account and changes to the Service.",
             "To keep members safe, investigate reports, and prevent fraud, spam and abuse.",
             "To understand which campaigns and features work, and to improve the Service.",
             "To comply with the law and enforce our Terms.",
@@ -321,8 +327,8 @@ const privacy: LegalDoc = {
         "We do not sell your personal information, and we do not share it for cross-context behavioral advertising. We share it only as follows:",
         {
           list: [
-            "Members you are introduced to see your first name, your age (never your birth date), your intro question if you wrote one, and the other profile details shared with an introduction. They never see your email address. Your phone number is only shared if you choose to share it.",
-            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and the confirmation email we send you), Cloudflare (Turnstile, the bot check on our sign-up and new-link forms) and our text-message provider. They may only use it to provide services to us.",
+            "Members you are introduced to: each introduction email goes to everyone in that introduction and shows your first name, age (never your birth date), pronouns, neighborhood, email address and phone number, your intro question if you wrote one, and why we think you would get along. They can then contact you directly. We only introduce members who agreed to share these details.",
+            "Service providers that process data on our behalf under contract, such as Vercel (website hosting), Supabase (database), Resend (email delivery, which receives your email address and every email we send you: confirmation links, notices about this policy, and introduction emails, which contain the profile and contact details listed above for everyone in that introduction), Cloudflare (Turnstile, the bot check on our sign-up and new-link forms) and our text-message provider. They may only use it to provide services to us.",
             "Authorities or others when we believe in good faith it is required by law, or needed to protect someone's safety or our rights.",
             "A buyer or successor if we are involved in a merger, acquisition or sale of assets, subject to this policy.",
           ],
@@ -340,6 +346,8 @@ const privacy: LegalDoc = {
             "Waitlist emails from people who never finish signing up: up to 12 months from when you first gave us your email, then deleted.",
             "Sign-ups whose email is never confirmed: the answers you sent are deleted about a day after the last confirmation link expires, and in any case within 7 days of signing up.",
             `Email confirmation links: each link works once and expires ${VERIFY_TTL_MINUTES} minutes after we send it. We delete the record of a used or expired link about a day later.`,
+            "Introduction records (rounds, introductions and who was introduced to whom): kept while your account exists and deleted with it.",
+            "Introduction emails we have sent: copies stay in the inboxes of the members you were introduced to, and in ours if they reply. We cannot recall them, and deleting your account does not remove them.",
             "Records of your text-message consent (your number, when you agreed, and which version of the consent wording you saw): kept apart from your profile for 4 years, even after you delete your account, to show we followed texting rules. Then deleted.",
             "Backups: deleted data may stay in encrypted backups for up to 30 more days before it is overwritten.",
           ],
@@ -352,6 +360,7 @@ const privacy: LegalDoc = {
       blocks: [
         {
           list: [
+            "Introductions: email " + email + " or reply to an introduction email to pause or stop them.",
             "Texts: reply STOP to any message to stop texts, or HELP for help.",
             `Access, correction and deletion: email ${email} from the address you signed up with, and we will respond within 45 days. You can also change your profile by filling in the sign-up form again: your new answers replace the old ones once you confirm the link we email you.`,
             "Browser storage: you can clear your browser's site data to remove the campaign information stored on your device. The email and the codes kept in session storage for the sign-up and resend steps are removed when you close the tab.",
@@ -422,6 +431,7 @@ const cookies: LegalDoc = {
             "Bot check (Cloudflare Turnstile, essential): the sign-up and new-link forms load Cloudflare's Turnstile script and a small frame from challenges.cloudflare.com. When we tested it, it set no cookies and stored nothing on our site. Inside its own frame, on Cloudflare's domain, it keeps one local storage entry named \"cf.turnstile.u\". See Cloudflare's Turnstile Privacy Addendum at https://www.cloudflare.com/turnstile-privacy-policy/.",
           ],
         },
+        "The email confirmation page and the page that records your permission to share contact details read their one-time code from the part of the link after \"#\", which your browser never sends to servers.",
         "We do not currently set any advertising or analytics cookies, and we do not load third-party ad pixels or analytics scripts. If we add any in the future, we will update this policy first and, where the law requires, ask for your consent.",
       ],
     },

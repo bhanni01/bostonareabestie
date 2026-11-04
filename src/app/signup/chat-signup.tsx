@@ -1,11 +1,12 @@
 "use client";
 
-// /signup as a text thread: bestie asks one thing at a time, most answers are one tap,
-// and every answer stays in the thread as the person's own bubble. All answers live in
-// one state object and go to POST /api/signup together after the last question.
+// /signup asks one question per screen, in the look of a text thread: bestie's lines for the
+// question as bubbles, then that question's reply controls. Answering slides the next screen in;
+// back slides the previous one in with the earlier answer still picked. All answers live in one
+// state object and go to POST /api/signup together after the last question.
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTurnstile } from "@/components/turnstile/use-turnstile";
 import { useHydrated } from "@/components/verify/use-hydrated";
 import { site } from "@/config/site";
@@ -30,7 +31,6 @@ import { checkEmail } from "@/lib/email";
 import { HONEYPOT_FIELD } from "@/lib/honeypot";
 import { retryAfterSeconds } from "@/lib/retry-after";
 import {
-  answerSummary,
   birthDigitsFrom,
   birthDigitsToIso,
   botLines,
@@ -42,6 +42,7 @@ import {
   stepForField,
   stepsFor,
   toPayload,
+  withAnswer,
   type Answers,
   type StepId,
 } from "@/lib/signup-chat";
@@ -59,12 +60,34 @@ import {
   type SignupErrors,
 } from "@/lib/signup-schema";
 import { isTokenShape, rememberVerifyEmail, rememberVerifyHandle } from "@/lib/verify";
-import { AgeAnswer, Assent, ChoiceAnswer, MultiAnswer, PhoneAnswer, TextAnswer } from "./chat-answers";
+import { AgeAnswer, Assent, ChoiceAnswer, MultiAnswer, PhoneAnswer, TextAnswer, type Option } from "./chat-answers";
 import { ArrowRight, ChevronLeft, Heart, Lock } from "@/components/icons";
 
 type Phase = "asking" | "submitting" | "done" | "failed";
-type Msg = { key: string; who: "bot" | "me"; text: string };
+type Msg = { key: string; text: string };
 type Notice = { id: number; step: StepId | null; text: string };
+/** A question, or "end": sending, then done or failed. */
+type ScreenKey = StepId | "end";
+/** 1 moves forward, -1 goes back. */
+type Dir = 1 | -1;
+/** Everything one screen shows, so the screen on its way out can be drawn as it was. */
+type View = {
+  key: ScreenKey;
+  heading: string;
+  /** The first question also carries bestie's greeting. */
+  first: boolean;
+  answers: Answers;
+  phase: Phase;
+  notice: Notice | null;
+  typing: boolean;
+};
+type Leaving = View & { dir: Dir };
+
+/** How long the old screen takes to leave. Matches --animate-screen-out in globals.css. */
+const EXIT_MS = 160;
+/** Bestie "types" for a moment before each new question. Short: it is a feel, not a wait. */
+const TYPING_MS = 450;
+const TYPING_REDUCED_MS = 200;
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
@@ -76,6 +99,15 @@ const NEIGHBORHOOD_OPTIONS = asOptions(neighborhoods);
 const BESTIE_TYPE_OPTIONS = asOptions(bestieTypes.items);
 const INTEREST_OPTIONS = asOptions(interestOptions);
 const SATURDAY_OPTIONS = asOptions(saturdayOptions);
+
+/** The option an earlier answer picked, if it is still one of them. */
+function pickedOf<T extends string>(options: readonly Option<T>[], value: string | undefined): T | undefined {
+  return options.find((o) => o.value === value)?.value;
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 /** Starting age range: a few years either side of the person's own age. */
 function defaultAges(birthDigits: string | undefined): { min: number; max: number } {
@@ -155,16 +187,6 @@ function BotBubble({ text, first, tail }: { text: string; first: boolean; tail: 
   );
 }
 
-function MyBubble({ text }: { text: string }) {
-  return (
-    <div className="mt-3 flex justify-end">
-      <p className="m-0 max-w-[78%] rounded-[20px] rounded-br-md bg-bestie-accent-strong px-3.5 py-2.5 text-base leading-[1.4] [overflow-wrap:anywhere] text-white shadow-clay-accent motion-safe:animate-bubble-in">
-        {text}
-      </p>
-    </div>
-  );
-}
-
 function TypingBubble() {
   return (
     <div className="mt-3 flex items-end gap-2">
@@ -197,6 +219,74 @@ function Waiting() {
   );
 }
 
+type ScreenProps = {
+  id: string;
+  heading: string;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+  lines: readonly Msg[];
+  typing: boolean;
+  reply: ReactNode;
+  /** While bestie types, the controls keep their space (nothing jumps) but stay hidden and inert. */
+  replyHidden: boolean;
+  /** false while it slides out: inert and hidden from assistive tech. */
+  live: boolean;
+  /** Slide in or out. Off for the screen the page loads with. */
+  animate: boolean;
+  dir: Dir;
+};
+
+/** One question: bestie's bubbles sit just above the reply bar, like the newest lines of a thread. */
+function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, live, animate, dir }: ScreenProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Keep the question in view when its lines arrive and when the keyboard shrinks the screen.
+  useEffect(() => {
+    const box = scrollRef.current;
+    const content = contentRef.current;
+    if (!box || !content || typeof ResizeObserver === "undefined") return;
+    const pin = () => {
+      box.scrollTop = box.scrollHeight;
+    };
+    const observer = new ResizeObserver(pin);
+    observer.observe(box);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  const place = live ? "relative z-10 flex-1" : "pointer-events-none absolute inset-0 z-0 motion-reduce:hidden";
+  const motion = !animate ? "" : live ? "motion-safe:animate-screen-in motion-reduce:animate-fade-in" : "motion-safe:animate-screen-out";
+
+  return (
+    <section
+      aria-labelledby={`${id}-heading`}
+      aria-hidden={live ? undefined : true}
+      inert={!live}
+      className={`flex min-h-0 flex-col ${place} ${dir === 1 ? "[--screen-dir:1]" : "[--screen-dir:-1]"} ${motion}`}
+    >
+      <h2 id={`${id}-heading`} ref={headingRef} tabIndex={-1} className="sr-only">
+        {heading}
+      </h2>
+      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-1 pb-4">
+        <div ref={contentRef} className="mt-auto flex flex-col gap-1">
+          {lines.map((m, i) => (
+            <BotBubble key={m.key} text={m.text} first={i === 0} tail={i === lines.length - 1} />
+          ))}
+          {typing ? <TypingBubble /> : null}
+        </div>
+      </div>
+      <div className="relative z-10 border-t border-bestie-ink/10 bg-bestie-paper/85 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
+        <div
+          inert={replyHidden}
+          className={`flex flex-col gap-2.5 transition-opacity duration-200 motion-reduce:transition-none ${replyHidden ? "opacity-0" : ""}`}
+        >
+          {reply}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ChatSignup({ initialEmail }: { initialEmail: string }) {
   const hydrated = useHydrated();
 
@@ -207,91 +297,113 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
   const [typing, setTyping] = useState(false);
   const [phase, setPhase] = useState<Phase>("asking");
   const [notice, setNotice] = useState<Notice | null>(null);
-  // No autofocus on first load: on a phone that would pop the keyboard over the greeting.
+  // Nothing moves focus or animates until the first answer: on a phone, focus on load would
+  // pop the keyboard over the greeting.
   const [interacted, setInteracted] = useState(false);
+  const [dir, setDir] = useState<Dir>(1);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
 
   const timerRef = useRef<number | undefined>(undefined);
+  const leaveTimerRef = useRef<number | undefined>(undefined);
   const noticeId = useRef(0);
   const submittingRef = useRef(false);
   const honeypotRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const { containerRef: turnstileRef, getToken: getTurnstileToken } = useTurnstile("signup");
-  const threadRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
 
   useFitVisualViewport(shellRef);
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timerRef.current);
+      window.clearTimeout(leaveTimerRef.current);
+    },
+    [],
+  );
 
   // Cache Components keeps this route mounted (hidden in <Activity>) after we go to
-  // /welcome. Release the guard when it hides so a failed attempt can be retried later.
+  // /welcome. Release the guard when it hides so a failed attempt can be retried later, and
+  // drop a half-run transition or typing pause whose timer the hide just cleared.
   useLayoutEffect(
     () => () => {
       submittingRef.current = false;
+      setLeaving(null);
+      setTyping(false);
     },
     [],
   );
 
   const step = steps[Math.min(index, steps.length - 1)];
+  const asking = phase === "asking";
+  const screenKey: ScreenKey = asking ? step : "end";
+  const view: View = {
+    key: screenKey,
+    heading: asking
+      ? chatCopy.screens.question(index + 1, steps.length)
+      : phase === "done"
+        ? chatCopy.chapters.done
+        : phase === "failed"
+          ? chatCopy.failed
+          : chatCopy.screens.sending,
+    first: index === 0,
+    answers,
+    phase,
+    notice,
+    typing,
+  };
 
-  // ---- the thread --------------------------------------------------------------
-  const msgs: Msg[] = [];
-  const answeredCount = phase === "asking" ? index : steps.length;
-  for (let i = 0; i < answeredCount; i++) {
-    const s = steps[i];
-    botLines(s, answers, i === 0).forEach((text, k) => msgs.push({ key: `${s}-b${k}`, who: "bot", text }));
-    msgs.push({ key: `${s}-me`, who: "me", text: answerSummary(s, answers) });
-  }
-  if (phase === "asking" && !typing) {
-    botLines(step, answers, index === 0).forEach((text, k) => msgs.push({ key: `${step}-b${k}`, who: "bot", text }));
-    if (notice && notice.step === step) msgs.push({ key: `notice-${notice.id}`, who: "bot", text: notice.text });
-  }
-  if (phase === "failed" && notice) {
-    msgs.push({ key: `notice-${notice.id}`, who: "bot", text: `${chatCopy.failed} ${notice.text}` });
-  }
-  if (phase === "done" && !typing) {
-    doneLines(answers).forEach((text, k) => msgs.push({ key: `done-b${k}`, who: "bot", text }));
-  }
-
-  const msgCount = msgs.length;
+  // Each new screen takes focus on its heading, so keyboard and screen reader users land on the
+  // new question instead of on the control that just disappeared.
   useEffect(() => {
-    const el = threadRef.current;
-    if (!el) return;
-    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? "auto" : "smooth" });
-  }, [msgCount, typing, phase, index]);
+    if (interacted) headingRef.current?.focus({ preventScroll: true });
+  }, [screenKey, interacted]);
 
   // ---- progress ---------------------------------------------------------------
   const finished = phase === "done";
-  const pct = Math.round(((phase === "asking" ? index : steps.length) / steps.length) * 100);
+  const pct = Math.round(((asking ? index : steps.length) / steps.length) * 100);
   const chapter = finished ? chatCopy.chapters.done : chapterOf(step);
   const timeLeft = chatCopy.timeLeft(finished ? 0 : (steps.length - index) * SECONDS_PER_STEP);
 
-  // ---- actions ----------------------------------------------------------------
+  // ---- moving between screens ---------------------------------------------------
   function startTyping() {
     window.clearTimeout(timerRef.current);
     setTyping(true);
-    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    timerRef.current = window.setTimeout(() => setTyping(false), reduce ? 200 : 700);
+    timerRef.current = window.setTimeout(() => setTyping(false), prefersReducedMotion() ? TYPING_REDUCED_MS : TYPING_MS);
+  }
+
+  /** Slide `from` (the screen showing now) out toward `d`; the caller sets the next one. */
+  function slideOut(d: Dir, from: View) {
+    window.clearTimeout(leaveTimerRef.current);
+    setDir(d);
+    setLeaving({ ...from, dir: d });
+    leaveTimerRef.current = window.setTimeout(() => setLeaving(null), EXIT_MS + 40);
   }
 
   function advance(patch: Partial<Answers>) {
-    const next = { ...answers, ...patch };
+    const next = withAnswer(answers, patch);
     setAnswers(next);
     setNotice(null);
     setInteracted(true);
     track("signup_step", { step, index });
-    // The email step comes before the life stage one, so a new email never moves this index.
+    // On its way out the screen shows the new pick, not the old one.
+    const from: View = { ...view, answers: next, notice: null };
+    // Only the email can change the list, and it comes before the life stage question, so a
+    // new email never moves this index.
     const nextSteps = stepsFor(initialEmail !== "", next.email);
     if (index >= nextSteps.length - 1) {
-      void submit(next);
+      void submit(next, from);
       return;
     }
+    slideOut(1, from);
     setIndex(index + 1);
     startTyping();
   }
 
   function back() {
     window.clearTimeout(timerRef.current);
+    setInteracted(true);
+    slideOut(-1, view);
     setTyping(false);
     setNotice(null);
     if (phase === "failed") {
@@ -302,43 +414,49 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
     setIndex((i) => Math.max(0, i - 1));
   }
 
-  function fail(text: string) {
+  function fail(text: string, from: View) {
     noticeId.current += 1;
+    if (from.key !== "end") slideOut(1, from);
     setPhase("failed");
     setTyping(false);
     setNotice({ id: noticeId.current, step: null, text });
   }
 
   /** Reopen the first question that has an error, with bestie saying what to fix. */
-  function reopen(errors: SignupErrors) {
+  function reopen(errors: SignupErrors, from: View) {
     const field = SIGNUP_FIELDS.find((f) => errors[f]);
     const target = field ? stepForField(field) : null;
     const at = target ? steps.indexOf(target) : -1;
     if (!field || !target || at < 0) {
-      fail(signupPage.form.errors.check);
+      fail(signupPage.form.errors.check, from);
       return;
     }
     noticeId.current += 1;
     window.clearTimeout(timerRef.current);
+    if (from.key !== target) slideOut(-1, from);
     setTyping(false);
     setPhase("asking");
     setIndex(at);
     setNotice({ id: noticeId.current, step: target, text: errors[field] ?? signupPage.form.errors.check });
   }
 
-  async function submit(a: Answers) {
+  /** `from` is the screen showing when this was called: the last question, or the end screen on a retry. */
+  async function submit(a: Answers, from: View) {
     if (submittingRef.current) return;
     const local = validateSignup({ ...toPayload(a), attribution: getAttribution() });
     if (!local.ok) {
-      reopen(local.errors);
+      reopen(local.errors, from);
       return;
     }
 
     submittingRef.current = true;
     window.clearTimeout(timerRef.current);
+    if (from.key !== "end") slideOut(1, from);
     setPhase("submitting");
     setTyping(true);
     const errs = signupPage.form.errors;
+    // What shows while the request is out, for anything that moves on from it.
+    const sending: View = { ...from, key: "end", heading: chatCopy.screens.sending, answers: a, phase: "submitting", notice: null, typing: true };
 
     try {
       // A fresh bot-check token for every attempt (they last 300 s and work once). null is fine:
@@ -370,22 +488,35 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
 
       const body: unknown = await res.json().catch(() => null);
       const errors = res.status === 400 ? fieldErrors(body) : null;
-      if (errors && Object.keys(errors).length > 0) reopen(errors);
-      else if (res.status === 429) fail(errs.rateLimited(retryAfterSeconds(res.headers.get("Retry-After"))));
-      else if (res.status === 413) fail(errs.tooLarge);
-      else if (res.status === 403) fail(errs.botCheck);
-      else if (res.status === 503) fail(errs.unavailable);
-      else fail(errs.server);
+      if (errors && Object.keys(errors).length > 0) reopen(errors, sending);
+      else if (res.status === 429) fail(errs.rateLimited(retryAfterSeconds(res.headers.get("Retry-After"))), sending);
+      else if (res.status === 413) fail(errs.tooLarge, sending);
+      else if (res.status === 403) fail(errs.botCheck, sending);
+      else if (res.status === 503) fail(errs.unavailable, sending);
+      else fail(errs.server, sending);
     } catch {
-      fail(errs.network);
+      fail(errs.network, sending);
     }
     submittingRef.current = false;
   }
 
-  // ---- the reply area -----------------------------------------------------------
-  function composer() {
-    if (!hydrated || typing || phase === "submitting") return <Waiting />;
-    if (phase === "done") {
+  // ---- what a screen shows ------------------------------------------------------
+  function linesOf(v: View): Msg[] {
+    if (v.typing) return [];
+    if (v.key === "end") {
+      if (v.phase === "done") return doneLines(v.answers).map((text, k) => ({ key: `done-${k}`, text }));
+      if (v.phase === "failed" && v.notice) return [{ key: `notice-${v.notice.id}`, text: `${chatCopy.failed} ${v.notice.text}` }];
+      return [];
+    }
+    const lines: Msg[] = botLines(v.key, v.answers, v.first).map((text, k) => ({ key: `${v.key}-${k}`, text }));
+    if (v.notice && v.notice.step === v.key) lines.push({ key: `notice-${v.notice.id}`, text: v.notice.text });
+    return lines;
+  }
+
+  function replyOf(v: View): ReactNode {
+    if (!hydrated) return <Waiting />;
+    if (v.key !== "end") return controls(v.key, v.answers);
+    if (v.phase === "done" && !v.typing) {
       return (
         <Link href="/welcome" className={cta}>
           {chatCopy.done.cta}
@@ -393,33 +524,34 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
         </Link>
       );
     }
-    if (phase === "failed") {
+    if (v.phase === "failed") {
       return (
-        <button type="button" onClick={() => void submit(answers)} className={cta}>
+        <button type="button" onClick={() => void submit(answers, view)} className={cta}>
           {chatCopy.retry}
         </button>
       );
     }
+    return <Waiting />;
+  }
 
-    const focus = interacted;
+  function controls(s: StepId, a: Answers): ReactNode {
     const g = chatCopy.groups;
     const f = chatCopy.fields;
-    switch (step) {
+    switch (s) {
       case "email":
         return (
           <TextAnswer
-            key={step}
+            key={s}
             id="signup-email"
             label={f.email.label}
             placeholder={f.email.placeholder}
-            initial={answers.email ?? ""}
+            initial={a.email ?? ""}
             type="email"
             inputMode="email"
             autoComplete="email"
             autoCapitalize="none"
             maxLength={254}
             check={(v) => ({ error: checkEmail(v).ok ? null : emailFormCopy.malformedError })}
-            focusOnMount={focus}
             onSend={(v) => {
               const r = checkEmail(v);
               if (r.ok) advance({ email: r.email });
@@ -429,11 +561,11 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
       case "firstName":
         return (
           <TextAnswer
-            key={step}
+            key={s}
             id="signup-name"
             label={f.firstName.label}
             placeholder={f.firstName.placeholder}
-            initial={answers.firstName ?? ""}
+            initial={a.firstName ?? ""}
             autoComplete="given-name"
             autoCapitalize="words"
             maxLength={LIMITS.firstNameMax}
@@ -441,7 +573,6 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
               const r = checkFirstName(v);
               return { error: r.ok ? null : r.error };
             }}
-            focusOnMount={focus}
             onSend={(v) => {
               const r = checkFirstName(v);
               if (r.ok) advance({ firstName: r.value });
@@ -451,11 +582,11 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
       case "birthday":
         return (
           <TextAnswer
-            key={step}
+            key={s}
             id="signup-birthday"
             label={f.birthday.label}
             placeholder={f.birthday.placeholder}
-            initial={answers.birthDigits ?? ""}
+            initial={a.birthDigits ?? ""}
             inputMode="numeric"
             autoComplete="bday"
             maxLength={14}
@@ -467,111 +598,93 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
               const r = checkBirthDate(iso);
               return { error: r.ok ? null : r.error, eager: true };
             }}
-            focusOnMount={focus}
             onSend={(d) => advance({ birthDigits: d })}
           />
         );
       case "gender":
-        return (
-          <ChoiceAnswer key={step} options={genderOptions} groupLabel={g.gender} focusOnMount={focus} onPick={(v) => advance({ gender: v })} />
-        );
+        return <ChoiceAnswer key={s} options={genderOptions} groupLabel={g.gender} selected={a.gender} onPick={(v) => advance({ gender: v })} />;
       case "pronouns":
         return (
-          <ChoiceAnswer key={step} options={pronounOptions} groupLabel={g.pronouns} focusOnMount={focus} onPick={(v) => advance({ pronouns: v })} />
+          <ChoiceAnswer key={s} options={pronounOptions} groupLabel={g.pronouns} selected={a.pronouns} onPick={(v) => advance({ pronouns: v })} />
         );
-      case "lifeStage":
+      case "lifeStage": {
+        const options = lifeStageOptionsFor(emailKindOf(a) ?? "personal");
         return (
           <ChoiceAnswer
-            key={step}
-            options={lifeStageOptionsFor(emailKindOf(answers) ?? "personal")}
+            key={s}
+            options={options}
             groupLabel={g.lifeStage}
-            focusOnMount={focus}
+            selected={pickedOf(options, a.lifeStage)}
             onPick={(v) => advance({ lifeStage: v })}
           />
         );
+      }
       case "neighborhood":
         return (
           <ChoiceAnswer
-            key={step}
+            key={s}
             options={NEIGHBORHOOD_OPTIONS}
             groupLabel={g.neighborhood}
+            selected={a.neighborhood}
             scroll
-            focusOnMount={focus}
             onPick={(v) => advance({ neighborhood: v })}
           />
         );
       case "travel":
-        return (
-          <ChoiceAnswer key={step} options={travelOptions} groupLabel={g.travel} focusOnMount={focus} onPick={(v) => advance({ travel: v })} />
-        );
+        return <ChoiceAnswer key={s} options={travelOptions} groupLabel={g.travel} selected={a.travel} onPick={(v) => advance({ travel: v })} />;
       case "tenure":
-        return (
-          <ChoiceAnswer key={step} options={tenureOptions} groupLabel={g.tenure} focusOnMount={focus} onPick={(v) => advance({ tenure: v })} />
-        );
+        return <ChoiceAnswer key={s} options={tenureOptions} groupLabel={g.tenure} selected={a.tenure} onPick={(v) => advance({ tenure: v })} />;
       case "lifeNow":
         return (
           <MultiAnswer
-            key={step}
+            key={s}
             options={lifeNowOptions}
-            initial={answers.lifeNow ?? []}
+            initial={a.lifeNow ?? []}
             min={1}
             max={lifeNowOptions.length}
             groupLabel={g.lifeNow}
             skipLabel={chatCopy.skip.lifeNow}
             onSkip={() => advance({ lifeNow: [] })}
-            focusOnMount={focus}
             onSend={(v) => advance({ lifeNow: v })}
           />
         );
       case "meet":
-        return (
-          <ChoiceAnswer key={step} options={MEET_OPTIONS} groupLabel={g.meet} focusOnMount={focus} onPick={(v) => advance({ meet: v })} />
-        );
+        return <ChoiceAnswer key={s} options={MEET_OPTIONS} groupLabel={g.meet} selected={a.meet} onPick={(v) => advance({ meet: v })} />;
       case "ageRange": {
-        const start =
-          answers.ageMin !== undefined && answers.ageMax !== undefined
-            ? { min: answers.ageMin, max: answers.ageMax }
-            : defaultAges(answers.birthDigits);
+        const start = a.ageMin !== undefined && a.ageMax !== undefined ? { min: a.ageMin, max: a.ageMax } : defaultAges(a.birthDigits);
         return (
-          <AgeAnswer
-            key={step}
-            initialMin={start.min}
-            initialMax={start.max}
-            focusOnMount={focus}
-            onSend={(min, max) => advance({ ageMin: min, ageMax: max })}
-          />
+          <AgeAnswer key={s} initialMin={start.min} initialMax={start.max} onSend={(min, max) => advance({ ageMin: min, ageMax: max })} />
         );
       }
       case "openToOtherStages":
         return (
           <ChoiceAnswer
-            key={step}
+            key={s}
             options={openToOtherStagesOptions}
             groupLabel={g.openToOtherStages}
-            focusOnMount={focus}
+            selected={a.openToOtherStages === undefined ? undefined : a.openToOtherStages ? "yes" : "no"}
             onPick={(v) => advance({ openToOtherStages: v === "yes" })}
           />
         );
       case "bestieTypes":
         return (
           <MultiAnswer
-            key={step}
+            key={s}
             options={BESTIE_TYPE_OPTIONS}
-            initial={answers.bestieTypes ?? []}
+            initial={a.bestieTypes ?? []}
             min={1}
             max={LIMITS.bestieTypesMax}
             showMax
             groupLabel={g.bestieTypes}
-            focusOnMount={focus}
             onSend={(v) => advance({ bestieTypes: v })}
           />
         );
       case "interests":
         return (
           <MultiAnswer
-            key={step}
+            key={s}
             options={INTEREST_OPTIONS}
-            initial={answers.interests ?? []}
+            initial={a.interests ?? []}
             min={LIMITS.interestsMin}
             max={LIMITS.interestsMax}
             groupLabel={g.interests}
@@ -583,67 +696,66 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
               make: normalizeInterest,
               invalid: SIGNUP_MESSAGES.interestLong,
             }}
-            focusOnMount={focus}
             onSend={(v) => advance({ interests: v })}
           />
         );
       case "saturday":
         return (
           <ChoiceAnswer
-            key={step}
+            key={s}
             options={SATURDAY_OPTIONS}
             groupLabel={g.saturday}
+            selected={pickedOf(SATURDAY_OPTIONS, a.saturday)}
             skipLabel={chatCopy.skip.saturday}
             onSkip={() => advance({ saturday: "" })}
-            focusOnMount={focus}
+            skipped={a.saturday === ""}
             onPick={(v) => advance({ saturday: v })}
           />
         );
       case "hangSize":
         return (
-          <ChoiceAnswer key={step} options={hangSizeOptions} groupLabel={g.hangSize} focusOnMount={focus} onPick={(v) => advance({ hangSize: v })} />
+          <ChoiceAnswer key={s} options={hangSizeOptions} groupLabel={g.hangSize} selected={a.hangSize} onPick={(v) => advance({ hangSize: v })} />
         );
       case "socialBattery":
         return (
           <ChoiceAnswer
-            key={step}
+            key={s}
             options={socialBatteryOptions}
             groupLabel={g.socialBattery}
-            focusOnMount={focus}
+            selected={a.socialBattery}
             onPick={(v) => advance({ socialBattery: v })}
           />
         );
       case "availability":
         return (
           <MultiAnswer
-            key={step}
+            key={s}
             options={availabilityOptions}
-            initial={answers.availability ?? []}
+            initial={a.availability ?? []}
             min={1}
             max={availabilityOptions.length}
             groupLabel={g.availability}
-            focusOnMount={focus}
             onSend={(v) => advance({ availability: v })}
           />
         );
       case "phone":
         return (
           <PhoneAnswer
-            key={step}
-            initialDigits={answers.phoneDigits ?? ""}
-            initialConsent={answers.smsConsent === true}
-            focusOnMount={focus}
+            key={s}
+            initialDigits={a.phoneDigits ?? ""}
+            initialConsent={a.smsConsent === true}
             onSend={(digits) => advance({ phoneDigits: digits, smsConsent: true })}
           />
         );
       case "icebreaker":
+        // The last question: its send and skip both submit, so the terms assent sits right under them.
         return (
           <TextAnswer
-            key={step}
+            key={s}
             id="signup-icebreaker"
             label={f.icebreaker.label}
             placeholder={f.icebreaker.placeholder}
-            initial={answers.icebreaker ?? ""}
+            initial={a.icebreaker ?? ""}
             autoComplete="off"
             autoCapitalize="sentences"
             maxLength={LIMITS.icebreakerMax}
@@ -651,7 +763,6 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
               const r = checkIcebreaker(v);
               return { error: r.ok ? null : r.error, eager: true };
             }}
-            focusOnMount={focus}
             onSend={(v) => {
               const r = checkIcebreaker(v);
               if (r.ok) advance({ icebreaker: r.value });
@@ -662,18 +773,43 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
           />
         );
       default: {
-        const never: never = step;
+        const never: never = s;
         return never;
       }
     }
   }
 
-  const showBack = (phase === "asking" && index > 0) || phase === "failed";
+  function screen(v: View, live: boolean, d: Dir) {
+    return (
+      <Screen
+        key={v.key}
+        id={`screen-${v.key}`}
+        heading={v.heading}
+        headingRef={live ? headingRef : undefined}
+        lines={linesOf(v)}
+        typing={v.typing}
+        reply={replyOf(v)}
+        replyHidden={v.key !== "end" && v.typing}
+        live={live}
+        animate={interacted}
+        dir={d}
+      />
+    );
+  }
+
+  // The leaving screen first: React matches screens by key, so it keeps its state (a typed
+  // answer, picked chips) while it slides out.
+  const screens = leaving && leaving.key !== screenKey ? [screen(leaving, false, leaving.dir), screen(view, true, dir)] : [screen(view, true, dir)];
+
+  // Read out the new question once bestie has "typed" it. Empty on load: the page reads normally then.
+  const announcement = interacted ? linesOf(view).map((m) => m.text).join(" ") : "";
+
+  const showBack = (asking && index > 0) || phase === "failed";
 
   return (
     <div
       ref={shellRef}
-      className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden font-chat text-bestie-ink sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(46_26_79/0.55)] sm:ring-1 sm:ring-white/70"
+      className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden font-chat text-bestie-ink sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(8_40_58/0.55)] sm:ring-1 sm:ring-white/70"
     >
       <header className="relative z-10 border-b border-bestie-ink/10 bg-bestie-paper/80 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 backdrop-blur-md">
         <div className="flex items-center gap-2">
@@ -705,6 +841,7 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
+          aria-valuetext={asking ? chatCopy.screens.question(index + 1, steps.length) : chapter}
           className="mx-1 mt-2 h-1 overflow-hidden rounded-full bg-bestie-ink/10"
         >
           <div
@@ -712,39 +849,30 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="mx-1 mt-1.5 flex justify-between text-xs leading-4 font-semibold text-bestie-ink-soft">
-          <span>{chapter}</span>
-          <span>{timeLeft}</span>
+        <p className="mx-1 mt-1.5 flex items-center gap-2 text-xs leading-4 font-semibold text-bestie-ink-soft">
+          <span className="min-w-0 flex-1 truncate">{chapter}</span>
+          {asking ? (
+            <>
+              <span className="text-bestie-accent-strong tabular-nums">{chatCopy.stepOf(index + 1, steps.length)}</span>
+              <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-current opacity-50" />
+            </>
+          ) : null}
+          <span className="shrink-0">{timeLeft}</span>
         </p>
       </header>
 
-      <div
-        ref={threadRef}
-        role="log"
-        aria-label={chatCopy.threadLabel}
-        className="relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-4"
-      >
-        {msgs.map((m, i) => {
-          if (m.who === "me") return <MyBubble key={m.key} text={m.text} />;
-          const prev = msgs[i - 1];
-          const next = msgs[i + 1];
-          return (
-            <BotBubble
-              key={m.key}
-              text={m.text}
-              first={!prev || prev.who !== "bot"}
-              tail={!(next && next.who === "bot") && !(typing && i === msgs.length - 1)}
-            />
-          );
-        })}
-        {typing ? <TypingBubble /> : null}
-      </div>
+      <div className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">{screens}</div>
 
-      <div className="relative z-10 flex flex-col gap-2.5 border-t border-bestie-ink/10 bg-bestie-paper/85 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
-        {/* Turnstile: invisible unless Cloudflare needs a click, then it shows here, by the reply bar. */}
-        <div ref={turnstileRef} className="empty:hidden" />
-        {composer()}
-      </div>
+      {/* Turnstile: invisible unless Cloudflare needs a click, then it shows here, under the reply bar. */}
+      <div
+        ref={turnstileRef}
+        className="bg-bestie-paper/85 px-4 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-md empty:hidden"
+      />
+
+      {/* Polite, so it waits for the heading that just took focus. */}
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
 
       {/*
         Honeypot: real people never see or fill this. Same field name as the landing form.

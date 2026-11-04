@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 import { site } from "@/config/site";
 import { hero } from "@/content/landing";
 
-const { bg: BG, ink: INK, inkSoft: INK_SOFT, accentStrong: ACCENT_STRONG, paper: PAPER } = site.colors;
+// The hero's look: a flat deep sky panel, white type, a pink mark.
+const { skyDeep: SKY_DEEP, accentStrong: ACCENT_STRONG, paper: PAPER } = site.colors;
+const SOFT_SKY = "#9bdcf2";
 
 export const alt = `${site.name}: ${hero.headline}`;
 export const size = { width: 1200, height: 630 };
@@ -19,19 +21,18 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: BG,
-          backgroundImage: `repeating-linear-gradient(135deg, rgba(46,26,79,0.04) 0px, rgba(46,26,79,0.04) 1px, transparent 1px, transparent 8px)`,
-          color: INK,
+          background: SKY_DEEP,
+          color: PAPER,
         }}
       >
-        <div style={{ display: "flex", fontSize: 36, color: ACCENT_STRONG, fontStyle: "italic" }}>
+        <div style={{ display: "flex", fontSize: 36, fontWeight: 600, color: SOFT_SKY }}>
           {hero.kicker}
         </div>
         <div
           style={{
             display: "flex",
             fontSize: 112,
-            fontWeight: 700,
+            fontWeight: 600,
             lineHeight: 0.95,
             letterSpacing: "-0.03em",
             maxWidth: 940,
@@ -62,7 +63,7 @@ export default function OpengraphImage() {
               {site.name.toLowerCase()}
             </div>
           </div>
-          <div style={{ display: "flex", fontSize: 28, color: INK_SOFT }}>{hero.microcopy}</div>
+          <div style={{ display: "flex", fontSize: 28, color: SOFT_SKY }}>{hero.microcopy}</div>
         </div>
       </div>
     ),

@@ -14,7 +14,7 @@ export default function NotFound() {
       <div className="max-w-md text-center">
         <p
           aria-hidden="true"
-          className="mx-auto grid size-28 -rotate-6 place-items-center rounded-full bg-bestie-accent font-display text-4xl font-bold text-bestie-ink shadow-[0_10px_20px_-10px_rgb(46_26_79/0.5)]"
+          className="mx-auto grid size-28 -rotate-6 place-items-center rounded-full bg-bestie-accent font-display text-4xl font-bold text-bestie-ink shadow-[0_10px_20px_-10px_rgb(8_40_58/0.5)]"
         >
           {notFoundPage.badge}
         </p>

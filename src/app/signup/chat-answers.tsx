@@ -1,7 +1,8 @@
 "use client";
 
-// The reply area of the /signup chat, one component per kind of answer. Each is keyed by
-// its step in chat-signup.tsx, so going back remounts it with the earlier answer.
+// The reply area of each /signup screen, one component per kind of answer. Each is keyed by
+// its step in chat-signup.tsx, so going back remounts it with the earlier answer picked.
+// None of them takes focus: chat-signup.tsx moves focus to each new screen's heading.
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -17,7 +18,7 @@ const focusRing =
 
 const chip = `inline-flex max-w-full min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-bestie-accent-strong/55 bg-bestie-paper px-4 py-2.5 text-left text-[15px] leading-snug font-semibold text-bestie-accent-strong shadow-lift transition-[background-color,color,box-shadow] duration-200 active:bg-bestie-bg active:shadow-clay-down disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none aria-pressed:border-bestie-accent-strong aria-pressed:bg-bestie-accent-strong aria-pressed:text-white aria-pressed:shadow-clay-accent motion-reduce:transition-none ${focusRing}`;
 
-const ghostChip = `inline-flex min-h-11 items-center rounded-full border-[1.5px] border-dashed border-bestie-ink/35 px-4 py-2.5 text-[15px] font-semibold text-bestie-ink transition-colors active:bg-bestie-bg motion-reduce:transition-none ${focusRing}`;
+const ghostChip = `inline-flex min-h-11 items-center rounded-full border-[1.5px] border-dashed border-bestie-ink/35 px-4 py-2.5 text-[15px] font-semibold text-bestie-ink transition-colors active:bg-bestie-bg aria-pressed:border-solid aria-pressed:border-bestie-ink aria-pressed:bg-bestie-ink aria-pressed:text-bestie-paper motion-reduce:transition-none ${focusRing}`;
 
 const roundSend = `grid size-11 shrink-0 place-items-center rounded-full bg-bestie-accent-strong text-white shadow-clay-accent transition-[background-color,box-shadow] duration-200 active:shadow-clay-down disabled:cursor-not-allowed disabled:bg-bestie-accent disabled:shadow-none motion-reduce:transition-none ${focusRing}`;
 
@@ -25,22 +26,18 @@ const pillSend = `inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-ful
 
 const linkButton = `min-h-11 rounded-full px-2 text-[15px] font-semibold text-bestie-ink underline decoration-bestie-ink/35 underline-offset-4 ${focusRing}`;
 
-const field = `h-12 w-full min-w-0 flex-1 rounded-full border-[1.5px] border-bestie-ink/20 bg-bestie-paper px-[18px] text-base text-bestie-ink shadow-[inset_0_2px_4px_rgb(76_40_140/0.08)] transition-colors placeholder:text-bestie-ink-soft aria-[invalid=true]:border-bestie-error motion-reduce:transition-none ${focusRing}`;
+const field = `h-12 w-full min-w-0 flex-1 rounded-full border-[1.5px] border-bestie-ink/20 bg-bestie-paper px-[18px] text-base text-bestie-ink shadow-[inset_0_2px_4px_rgb(4_50_80/0.08)] transition-colors placeholder:text-bestie-ink-soft aria-[invalid=true]:border-bestie-error motion-reduce:transition-none ${focusRing}`;
 
 const caption = "ml-2 text-[13px] leading-[18px] font-semibold text-bestie-ink-soft";
 
 const countText = "pl-1 text-[13px] leading-5 font-semibold tabular-nums text-bestie-accent-strong";
 
-export type Option<T extends string> = { readonly value: T; readonly label: string };
+// Long chip lists scroll inside the reply bar. Each question has its own screen, so a list can
+// take about half of it. A list with a text field stays short: the keyboard shrinks the screen.
+const tallList = "max-h-[min(400px,48dvh)]";
+const shortList = "max-h-[196px]";
 
-/** Focus the reply area once it appears, but not on first load (that would pop the keyboard). */
-function useFocusOnMount<T extends HTMLElement>(enabled: boolean) {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    if (enabled) ref.current?.focus({ preventScroll: true });
-  }, [enabled]);
-  return ref;
-}
+export type Option<T extends string> = { readonly value: T; readonly label: string };
 
 function ErrorLine({ id, message }: { id: string; message: string | null }) {
   // Always mounted, so screen readers hear the message when it appears.
@@ -76,7 +73,6 @@ type TextAnswerProps = {
   show?: (value: string) => string;
   /** The message when the value can't be sent yet. `eager` shows it while typing. */
   check: (value: string) => { error: string | null; eager?: boolean };
-  focusOnMount: boolean;
   onSend: (value: string) => void;
   skipLabel?: string;
   onSkip?: () => void;
@@ -97,7 +93,6 @@ export function TextAnswer({
   parse,
   show,
   check,
-  focusOnMount,
   onSend,
   skipLabel,
   onSkip,
@@ -106,7 +101,6 @@ export function TextAnswer({
 }: TextAnswerProps) {
   const [value, setValue] = useState(initial);
   const [tried, setTried] = useState(false);
-  const inputRef = useFocusOnMount<HTMLInputElement>(focusOnMount);
   const errorId = `${id}-error`;
 
   const { error, eager } = check(value);
@@ -128,7 +122,6 @@ export function TextAnswer({
       </label>
       <div className="flex items-center gap-2">
         <input
-          ref={inputRef}
           id={id}
           type={type}
           inputMode={inputMode}
@@ -174,12 +167,10 @@ export function TextAnswer({
 export function PhoneAnswer({
   initialDigits,
   initialConsent,
-  focusOnMount,
   onSend,
 }: {
   initialDigits: string;
   initialConsent: boolean;
-  focusOnMount: boolean;
   onSend: (digits: string) => void;
 }) {
   // Unticked by default: texting consent has to be an action, not a default.
@@ -203,7 +194,6 @@ export function PhoneAnswer({
         if (!consent) return { error: SIGNUP_MESSAGES.smsConsent };
         return { error: null };
       }}
-      focusOnMount={focusOnMount}
       onSend={onSend}
       before={
         <label className="relative flex cursor-pointer items-start gap-2.5 rounded-2xl bg-bestie-paper p-3 text-[13px] leading-[1.45] text-bestie-ink shadow-lift">
@@ -228,39 +218,53 @@ export function PhoneAnswer({
 
 // ---- one tap ----------------------------------------------------------------
 
+/**
+ * One tap answers and moves on. Coming back, the earlier pick (or the skip) shows pressed, and
+ * tapping any chip, that one included, answers again.
+ */
 export function ChoiceAnswer<T extends string>({
   options,
   groupLabel,
   onPick,
+  selected,
   skipLabel,
   onSkip,
+  skipped = false,
   scroll = false,
-  focusOnMount,
 }: {
   options: readonly Option<T>[];
   groupLabel: string;
   onPick: (value: T) => void;
+  selected?: T;
   skipLabel?: string;
   onSkip?: () => void;
+  skipped?: boolean;
   scroll?: boolean;
-  focusOnMount: boolean;
 }) {
-  const groupRef = useFocusOnMount<HTMLDivElement>(focusOnMount);
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  // A long list opens scrolled to the earlier pick, so it is visible without hunting for it.
+  useEffect(() => {
+    const group = groupRef.current;
+    const on = group?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!scroll || !group || !on) return;
+    group.scrollTop += on.getBoundingClientRect().top - group.getBoundingClientRect().top - 8;
+  }, [scroll]);
+
   return (
     <div
       ref={groupRef}
-      tabIndex={-1}
       role="group"
       aria-label={groupLabel}
-      className={`flex flex-wrap justify-end gap-2 p-0.5 outline-none ${scroll ? "max-h-[232px] overflow-y-auto overscroll-contain" : ""}`}
+      className={`flex flex-wrap justify-end gap-2 p-0.5 ${scroll ? `${tallList} overflow-y-auto overscroll-contain` : ""}`}
     >
       {options.map((o) => (
-        <button key={o.value} type="button" onClick={() => onPick(o.value)} className={chip}>
+        <button key={o.value} type="button" aria-pressed={o.value === selected} onClick={() => onPick(o.value)} className={chip}>
           {o.label}
         </button>
       ))}
       {onSkip ? (
-        <button type="button" onClick={onSkip} className={ghostChip}>
+        <button type="button" aria-pressed={skipped} onClick={onSkip} className={ghostChip}>
           {skipLabel}
         </button>
       ) : null}
@@ -291,7 +295,6 @@ export function MultiAnswer<T extends string>({
   skipLabel,
   onSkip,
   custom,
-  focusOnMount,
 }: {
   options: readonly Option<T>[];
   initial: readonly T[];
@@ -303,14 +306,12 @@ export function MultiAnswer<T extends string>({
   skipLabel?: string;
   onSkip?: () => void;
   custom?: Custom<T>;
-  focusOnMount: boolean;
 }) {
   const [picked, setPicked] = useState<T[]>(() => [...initial]);
   // Earlier custom answers come back as chips of their own.
   const [added, setAdded] = useState<T[]>(() => initial.filter((v) => !options.some((o) => o.value === v)));
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
-  const groupRef = useFocusOnMount<HTMLDivElement>(focusOnMount);
 
   const all: Option<T>[] = [...options, ...added.map((v) => ({ value: v, label: v }))];
   const count = picked.length;
@@ -337,11 +338,9 @@ export function MultiAnswer<T extends string>({
   return (
     <div className="flex flex-col gap-2.5">
       <div
-        ref={groupRef}
-        tabIndex={-1}
         role="group"
         aria-label={groupLabel}
-        className={`flex flex-wrap justify-end gap-2 overflow-y-auto overscroll-contain p-0.5 outline-none ${custom ? "max-h-[196px]" : "max-h-[232px]"}`}
+        className={`flex flex-wrap justify-end gap-2 overflow-y-auto overscroll-contain p-0.5 ${custom ? shortList : tallList}`}
       >
         {all.map((o) => {
           const on = picked.includes(o.value);
@@ -433,26 +432,23 @@ export function MultiAnswer<T extends string>({
 export function AgeAnswer({
   initialMin,
   initialMax,
-  focusOnMount,
   onSend,
 }: {
   initialMin: number;
   initialMax: number;
-  focusOnMount: boolean;
   onSend: (min: number, max: number) => void;
 }) {
   const MIN = LIMITS.ageMin;
   const MAX = LIMITS.ageMax;
   const [lo, setLo] = useState(initialMin);
   const [hi, setHi] = useState(initialMax);
-  const groupRef = useFocusOnMount<HTMLDivElement>(focusOnMount);
   const a = chatCopy.ages;
   const span = MAX - MIN;
 
   const stepper = `grid size-11 place-items-center rounded-full bg-bestie-paper text-bestie-accent-strong shadow-lift transition-shadow active:shadow-clay-down disabled:cursor-not-allowed disabled:bg-bestie-paper/50 disabled:text-bestie-accent disabled:shadow-none motion-reduce:transition-none ${focusRing}`;
 
   return (
-    <div ref={groupRef} tabIndex={-1} role="group" aria-label={a.groupLabel} className="flex flex-col gap-2.5 outline-none">
+    <div role="group" aria-label={a.groupLabel} className="flex flex-col gap-2.5">
       <div className="flex justify-between">
         {(
           [
@@ -484,7 +480,7 @@ export function AgeAnswer({
       </div>
 
       <div className="relative h-10">
-        <div className="absolute inset-x-[13px] top-[17px] h-1.5 rounded-full bg-bestie-ink/12 shadow-[inset_0_1px_2px_rgb(46_26_79/0.14)]">
+        <div className="absolute inset-x-[13px] top-[17px] h-1.5 rounded-full bg-bestie-ink/12 shadow-[inset_0_1px_2px_rgb(8_40_58/0.14)]">
           <div
             className="absolute inset-y-0 rounded-full bg-linear-to-r from-bestie-accent to-bestie-accent-strong"
             style={{ left: `${((lo - MIN) / span) * 100}%`, width: `${((hi - lo) / span) * 100}%` }}
@@ -545,14 +541,14 @@ export function AgeAnswer({
   );
 }
 
-// ---- terms assent (shown with the last question) ----------------------------
+// ---- terms assent (shown with the last question, beside its send and skip) ---
 
 export function Assent() {
   const link = `rounded-sm font-semibold text-bestie-ink underline underline-offset-4 ${focusRing}`;
   const c = chatCopy.assent;
   return (
     <p className="text-center text-[13px] leading-relaxed text-bestie-ink-soft">
-      {c.before}{" "}
+      {c.sharing} {c.before}{" "}
       <Link href={site.links.terms} target="_blank" className={link}>
         {c.terms}
       </Link>

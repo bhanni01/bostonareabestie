@@ -8,18 +8,21 @@ export const site = {
   domain: "bostonareabestie.com",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://bostonareabestie.com",
   city: "boston",
-  tagline: "a friend that texts you new friends",
+  tagline: "a friend that emails you new friends",
   description:
     "Meet verified friends in Boston. Sign up with any email (work or school works best), tell us what kind of friend you want, and get an intro every Thursday.",
-  themeColor: "#ebe4f7",
+  themeColor: "#fcffff",
   // Mirrors the --bestie-* tokens in src/app/globals.css for code that can't read CSS
   // variables (generated icons, OG image, favicon script). Change both together.
   colors: {
-    bg: "#ebe4f7",
-    ink: "#2e1a4f",
-    inkSoft: "#5b4a7a",
-    accentStrong: "#6d3fc0",
-    paper: "#fcfaff",
+    bg: "#fcffff",
+    ink: "#08283a",
+    inkSoft: "#44606f",
+    accentStrong: "#c42c84",
+    paper: "#ffffff",
+    sky: "#0593c6",
+    skyDeep: "#03597c",
+    pink: "#d83995",
   },
   links: {
     careers: process.env.NEXT_PUBLIC_CAREERS_URL || "/careers",
@@ -33,7 +36,7 @@ export const site = {
     email: "hello@bostonareabestie.com",
     governingState: "Massachusetts",
     venue: "Suffolk County, Massachusetts",
-    effectiveDate: "October 30, 2026",
+    effectiveDate: "November 3, 2026",
   },
   // Sender for transactional email (src/lib/server/email.ts). The domain must be verified in
   // Resend. Replies go to the human inbox, not the no-reply sender.

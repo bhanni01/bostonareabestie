@@ -1,4 +1,5 @@
-// Copy and answer options for the chat-style /signup (src/app/signup/chat-signup.tsx).
+// Copy and answer options for the chat-style /signup (src/app/signup/chat-signup.tsx), which
+// asks one question per screen.
 // Option `value`s are what we store. They must match the CHECKs in
 // docs/migrations/003_chat_signup.sql. Labels can change freely.
 
@@ -126,7 +127,6 @@ export const chatCopy = {
   homeLabel: "back to home",
   backLabel: "go back a question",
   privacyLabel: "privacy policy (opens in a new tab)",
-  threadLabel: "conversation with bestie",
   typing: "bestie is typing",
   typingComposer: "bestie is typing…",
   progressLabel: "signup progress",
@@ -150,11 +150,18 @@ export const chatCopy = {
   pickMore: (n: number) => `pick ${n} more`,
   pickedOf: (n: number, max: number) => `${n} of ${max}`,
   picked: (n: number) => `${n} picked`,
+  /** Header count beside the progress bar. */
+  stepOf: (n: number, total: number) => `${n} of ${total}`,
+  /** Each screen's heading, read out when focus moves to it. */
+  screens: {
+    question: (n: number, total: number) => `question ${n} of ${total}`,
+    sending: "sending your answers",
+  },
 
   lines: {
     greeting: [
       "hey! i'm bestie",
-      "every thursday i text you an intro to someone in boston who'd make a great friend",
+      "every thursday i email you an intro to someone in boston who'd make a great friend",
     ],
     email: ["a few quick q's first, mostly taps", "what's your email? work or school works best, it helps me match you"],
     firstNameFirst: ["a few quick q's first, mostly taps. what should i call you?"],
@@ -194,7 +201,7 @@ export const chatCopy = {
     availability: ["ok, logistics", "when are you usually free? pick all that work"],
     phone: [
       "perfect",
-      "almost done. what's your number? that's where your intros land",
+      "almost done. what's your number? your matches get it with your intro",
     ],
     icebreaker: [
       "last one, and it's optional",
@@ -266,6 +273,8 @@ export const chatCopy = {
     terms: "terms of service",
     middle: ", including binding arbitration, and our",
     privacy: "privacy policy",
+    // Shown above the assent line: what an intro email shares (terms 4, privacy 3).
+    sharing: "your matches will see your first name, age, pronouns, neighborhood, email, phone and intro question.",
   },
 
   done: { cta: "see what happens next" },

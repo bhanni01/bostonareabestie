@@ -97,9 +97,7 @@ export function EmailForm({ placement }: { placement: Placement }) {
         )}
       <div
         ref={wrapperRef}
-        className={`relative mx-auto w-full max-w-md ${
-          lifted ? "z-40" : ""
-        }`}
+        className={`relative w-full max-w-xl ${lifted ? "z-40" : ""}`}
       >
         {/*
           action/method only matter before hydration (slow phones): a native submit then goes
@@ -111,10 +109,10 @@ export function EmailForm({ placement }: { placement: Placement }) {
           action={site.signupPath}
           method="get"
           onSubmit={handleSubmit}
-          // Over the dark overlay, frosted glass turns murky grey; go solid paper instead.
-          className={`glass-card flex flex-col rounded-[32px] p-4 ${lifted ? "bg-bestie-paper!" : ""}`}
+          // Over the dark overlay the form gets a paper backing; a spread shadow adds no layout.
+          className={`grid grid-cols-[1fr_auto] gap-2 rounded-[6px] ${lifted ? "bg-bestie-paper shadow-[0_0_0_8px_var(--bestie-paper)]" : ""}`}
         >
-          <div className="flex h-[46px] items-center rounded-[16px] bg-black/5 transition-shadow focus-within:ring-2 focus-within:ring-bestie-accent-strong">
+          <div className="flex h-13 items-center rounded-[6px] bg-bestie-paper ring-1 ring-bestie-ink/35 transition-shadow duration-200 ease-soft focus-within:ring-2 focus-within:ring-bestie-accent-strong">
             <input
               ref={inputRef}
               id={inputId}
@@ -133,13 +131,10 @@ export function EmailForm({ placement }: { placement: Placement }) {
               aria-label={emailFormCopy.inputLabel}
               aria-invalid={error ? true : undefined}
               aria-describedby={`${hintId} ${errorId}`}
-              className="h-full w-full min-w-0 bg-transparent px-4 text-center text-[16px] text-bestie-ink placeholder:text-bestie-ink-soft focus:outline-none"
+              className="h-full w-full min-w-0 bg-transparent px-4 text-base text-bestie-ink placeholder:text-bestie-ink-soft focus:outline-none"
             />
           </div>
 
-          <p id={hintId} className="mt-2 px-2 text-center text-xs text-bestie-ink-soft">
-            {emailFormCopy.hint}
-          </p>
 
           {/* Honeypot: real people never see or fill this. Not "company": browsers autofill that. */}
           <input
@@ -156,12 +151,12 @@ export function EmailForm({ placement }: { placement: Placement }) {
           <div
             id={errorId}
             aria-live="polite"
-            className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+            className={`grid transition-[grid-template-rows] duration-300 ease-soft motion-reduce:transition-none col-span-2 ${
               error ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             }`}
           >
-            <p className="min-h-0 overflow-hidden text-center text-sm font-medium text-bestie-error">
-              <span className="block pt-3">{error}</span>
+            <p className="body-5 min-h-0 overflow-hidden text-bestie-error">
+              <span className="block pb-1">{error}</span>
             </p>
           </div>
 
@@ -173,11 +168,14 @@ export function EmailForm({ placement }: { placement: Placement }) {
             onMouseDown={(e) => {
               if (lifted) e.preventDefault();
             }}
-            className="mt-3 h-[46px] w-full rounded-[16px] bg-bestie-accent px-4 font-bold text-bestie-ink transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-ink active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 motion-reduce:transition-none"
+            className={`button-md h-13 w-auto col-start-2 row-start-1 rounded-[6px] bg-bestie-pink-strong px-4 sm:px-6 text-white transition duration-200 ease-soft hover:bg-bestie-ink focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-bestie-ink active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 motion-reduce:transition-none`}
           >
             {submitting ? emailFormCopy.submittingLabel : emailFormCopy.submitLabel}
           </button>
         </form>
+        <p id={hintId} className="caption-2 mt-3 text-pretty text-bestie-ink-soft">
+          {emailFormCopy.hint}
+        </p>
       </div>
     </>
   );

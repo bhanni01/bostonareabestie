@@ -32,7 +32,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
               border: 0,
               borderRadius: 999,
               padding: "0.75rem 1.5rem",
-              background: c.ink,
+              background: c.accentStrong,
               color: c.paper,
               font: "inherit",
               fontWeight: 700,

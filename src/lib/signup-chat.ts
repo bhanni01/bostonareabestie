@@ -121,6 +121,20 @@ export function lifeStageOf(a: Answers): LifeStage | null {
   return lifeStageOptionsFor(kind).find((o) => o.value === a.lifeStage)?.value ?? null;
 }
 
+/**
+ * Adds an answer and drops any other answer it makes stale, so going back and changing one keeps
+ * the rest of the payload true. Only the email can do that today: a work email answers the life
+ * stage itself, and a .edu one has no "something else". The person is then asked again on the
+ * way forward (a work email skips the question).
+ */
+export function withAnswer(a: Answers, patch: Partial<Answers>): Answers {
+  const next = { ...a, ...patch };
+  if (next.lifeStage === undefined || emailKindOf(next) === null || lifeStageOf(next) === next.lifeStage) return next;
+  const { lifeStage: _stale, ...rest } = next;
+  void _stale;
+  return rest;
+}
+
 export type Answers = {
   email?: string;
   firstName?: string;

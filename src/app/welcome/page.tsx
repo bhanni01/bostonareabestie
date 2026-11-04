@@ -18,7 +18,6 @@ export default function WelcomePage() {
       </p>
       <h1
         className="mt-3 text-center font-display text-[clamp(2.75rem,10vw,4.5rem)] font-semibold leading-[0.92] tracking-[-0.03em] text-bestie-ink lowercase"
-        style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
       >
         {welcomePage.heading}
       </h1>

@@ -2,85 +2,45 @@
 
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
+// Voice (docs/design/SIMPLE.md): a mystery box. Lowercase, few words, curious and teasing, and
+// still true: one intro email every thursday, free, email confirmed by a link, mutual matches only.
+// Say what it is and what it costs; don't explain how matching works or what the intro looks like.
+// No fake scarcity, invented numbers, members or testimonials.
+
 export const hero = {
+  // Not shown on the page; the OG image (src/app/opengraph-image.tsx) prints it.
   kicker: "boston area bestie",
-  headline: "find your bestie in boston",
-  pitch:
-    "our ai agent introduces you to verified friends every thursday. every email is verified, so everyone here is real.",
-  microcopy: "free · 18+ · friends only",
+  headline: "find your bestie in boston.",
+  pitch: "one intro every thursday. who? that's the fun part. free.",
+  microcopy: "free · 18+ · friends, not dates",
+  // The one photo (public/photos/friends-running.jpg, Artem Beliaikin on Unsplash).
+  photoAlt: "two friends running hand in hand into the ocean, blurred with motion",
 } as const;
 
 export const emailFormCopy = {
-  placeholder: "you@work.com or you@school.edu",
+  placeholder: "your email",
   inputLabel: "your email",
-  hint: "work or school email works best, it gives us more context to match you well. personal email works too.",
+  hint: "any email works. work or school helps us match you.",
   submitLabel: "find my bestie",
   submittingLabel: "one sec…",
   malformedError: "enter a valid email",
 } as const;
 
+// The bestie types the /signup chat offers. Each item is a stored value (CHECKs in the migrations,
+// matching in src/lib/matching): never edit one without a migration.
 export const bestieTypes = {
-  heading: "every kind of bestie",
+  heading: "what kind of bestie?",
   items: [
     "coffee & brunch ☕",
     "workout buddy 🏃‍♀️",
     "adventure buddy 🥾",
-    "going-out bestie 🍸",
+    "going out bestie 🍸",
     "creative partner 🎨",
     "career & founder friend 💼",
-    "deep-talk friend 🧠",
+    "deep talk friend 🧠",
     "sox game buddy ⚾",
     "a whole group chat 👯",
   ],
-} as const;
-
-export const howItWorks = {
-  heading: "how it works",
-  steps: [
-    {
-      title: "sign up with your email",
-      body: "any email works, work or school is best. confirm it from the one link we email you. that's it.",
-    },
-    {
-      title: "tell us what kind of friend you want",
-      body: "who you want to meet, which neighborhood you live in, how you spend a saturday.",
-    },
-    {
-      title: "get introduced on bestie thursday",
-      body: "we text you an intro to a verified friend who'd pick you too.",
-    },
-  ],
-} as const;
-
-export const faq = {
-  heading: "faq",
-  items: [
-    {
-      q: "who can join?",
-      a: "everyone in greater boston who's 18+. women, men, nonbinary folks, all welcome.",
-    },
-    {
-      q: "who will i meet?",
-      a: "you pick: women, men, nonbinary folks or everyone. intros are mutual, so we only introduce you to people who'd pick you too.",
-    },
-    {
-      q: "which email should i use?",
-      a: "any email works, gmail included. a work or school email tells us a bit more about you, so your matches get better. either way we email you one link to confirm it's yours, and we never email your coworkers or classmates.",
-    },
-    {
-      q: "is this a dating app?",
-      a: "nope, friends only. boston area bestie profiles stay in boston area bestie.",
-    },
-    { q: "is it free?", a: "yep, totally free." },
-    {
-      q: "i'm not in boston. can i still join?",
-      a: "join the list! sign up and pick “not in boston yet”. we'll let you know when we reach your city.",
-    },
-  ],
-} as const;
-
-export const finalCta = {
-  heading: "ready to meet your bestie?",
 } as const;
 
 export const neighborhoods = [
@@ -119,13 +79,6 @@ export const notFoundPage = {
   homeLabel: "back home",
 } as const;
 
-export const careersPage = {
-  kicker: "careers",
-  heading: "we're not hiring right now",
-  body: "we're a small team for now. when that changes, the openings will be listed here.",
-  homeLabel: "back home",
-} as const;
-
 export const a11yCopy = {
   skipLink: "skip to content",
 } as const;
@@ -144,7 +97,7 @@ export const signupPage = {
     firstNameLabel: "first name",
     phoneLabel: "mobile number",
     phonePlaceholder: "(617) 555-0123",
-    phoneHint: "us numbers only. intros arrive by text.",
+    phoneHint: "us numbers only. your matches see it with your intro.",
     meetLegend: "who do you want to meet?",
     neighborhoodLabel: "your neighborhood",
     neighborhoodPlaceholder: "pick one",
@@ -193,7 +146,7 @@ export const welcomePage = {
     },
     {
       title: "bestie thursday",
-      body: "intros go out by text on thursdays, to someone who'd pick you too.",
+      body: "intros go out by email on thursdays, to someone who'd pick you too.",
     },
   ],
   resendHeading: "didn't get it?",
@@ -274,10 +227,10 @@ export const allSetPage = {
   nextHeading: "what happens next",
   // `icon` picks the step's icon in src/app/all-set/page.tsx. Bodies fit one line at 375px.
   nextSteps: [
-    { icon: "text", title: "one intro, by text", body: "we text you one intro on thursday" },
+    { icon: "text", title: "one intro, by email", body: "we email you one intro on thursday" },
     { icon: "mutual", title: "it's mutual", body: "they'd pick you too" },
-    { icon: "hi", title: "say hi", body: "reply to the text to say hi" },
-    { icon: "notify", title: "keep texts on", body: "intros only come by text" },
+    { icon: "hi", title: "say hi", body: "reply all to say hi" },
+    { icon: "notify", title: "watch your inbox", body: "check spam if it's not there" },
   ],
   homeLabel: "back home",
   homeAria: "back to home",

@@ -1,23 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --bestie-bg: #ebe4f7;
-  --bestie-bg-deep: #dccff2;
-  --bestie-ink: #2e1a4f;
-  --bestie-ink-soft: #5b4a7a;
-  --bestie-accent: #c4b0f0;
-  --bestie-accent-strong: #6d3fc0; /* 4.6:1+ on every page surface, so it is safe for small text */
-  --bestie-paper: #fcfaff;
-  --bestie-error: #b4234d;
-  --bestie-ok: #2f7a5b; /* 5.2:1 on paper */
+  /*
+    Brand: sky blue, white and hot pink. The raw brand colors are for big type, fills and art.
+    The -strong shades carry small text and white button labels at 4.5:1 or better
+    (#d83995 with white text is 4.2:1, just under).
+  */
+  --bestie-sky: #0593c6;
+  --bestie-sky-strong: #047aa6; /* links and small accent text on white, 4.8:1 */
+  --bestie-sky-deep: #03597c; /* the hero surface; white text on it is 7.5:1 */
+  --bestie-pink: #d83995;
+  --bestie-pink-strong: #c42c84; /* white text 5.2:1; on white 5.2:1, on bg-deep 4.6:1 */
+  --bestie-bg: #fcffff;
+  --bestie-bg-deep: #e6f5fb;
+  --bestie-ink: #08283a;
+  --bestie-ink-soft: #44606f; /* 6.6:1 on white */
+  --bestie-accent: #9bdcf2; /* soft fills with ink text, 10:1 */
+  --bestie-accent-strong: var(--bestie-pink-strong); /* primary actions, focus rings, accent text */
+  --bestie-paper: #ffffff;
+  --bestie-pink-pale: #fbe3f0; /* ::selection only, with ink text */
+  --bestie-error: #b42318;
+  --bestie-ok: #2f7a5b; /* 5.2:1 on white */
   /* Dark accents. Tailwind only emits the ones a page uses. */
-  --bestie-night: #120a22;
-  --bestie-lilac: #cbb4ff;
+  --bestie-night: #04202f;
+  --bestie-lilac: #9bdcf2;
   --bestie-mint: #8be3c0;
-  --bestie-rose: #ffb3c7;
+  --bestie-rose: #ffb3d9;
 }
 
 @theme inline {
+  --color-bestie-sky: var(--bestie-sky);
+  --color-bestie-sky-strong: var(--bestie-sky-strong);
+  --color-bestie-sky-deep: var(--bestie-sky-deep);
+  --color-bestie-pink: var(--bestie-pink);
+  --color-bestie-pink-strong: var(--bestie-pink-strong);
   --color-bestie-ok: var(--bestie-ok);
   --color-bestie-night: var(--bestie-night);
   --color-bestie-lilac: var(--bestie-lilac);
@@ -31,19 +47,23 @@
   --color-bestie-accent-strong: var(--bestie-accent-strong);
   --color-bestie-paper: var(--bestie-paper);
   --color-bestie-error: var(--bestie-error);
-  --font-display: var(--font-fraunces);
-  --font-hand: var(--font-caveat);
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* /signup chat. Söhne (ChatGPT, Medium) where installed; Hanken Grotesk loads otherwise. */
-  --font-chat: "Söhne", "Sohne", var(--font-hanken), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /*
+    Fonts (src/app/fonts.ts). The landing sets Source Serif 4 on its own wrapper and uses nothing
+    else. Other pages: Hanken Grotesk for text and UI, Fraunces for headlines. --font-hand is an
+    old name for the small display kickers on those pages; it maps to Fraunces.
+  */
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-hand: var(--font-display);
+  --font-chat: var(--font-sans);
 }
 
 /* /signup chat: soft "clay" depth and the bubble entrance. */
 @theme {
-  --shadow-lift: 0 8px 18px -10px rgb(76 40 140 / 0.38), 0 1px 2px rgb(76 40 140 / 0.08);
-  --shadow-clay-down: 0 3px 8px -5px rgb(76 40 140 / 0.4), inset 0 3px 8px rgb(109 63 192 / 0.16);
-  --shadow-clay-accent: 0 12px 22px -10px rgb(109 63 192 / 0.75), inset 0 2px 0 rgb(255 255 255 / 0.28),
-    inset 0 -3px 6px rgb(30 10 70 / 0.3);
+  --shadow-lift: 0 8px 18px -10px rgb(4 50 80 / 0.3), 0 1px 2px rgb(4 50 80 / 0.08);
+  --shadow-clay-down: 0 3px 8px -5px rgb(4 50 80 / 0.35), inset 0 3px 8px rgb(5 147 198 / 0.14);
+  --shadow-clay-accent: 0 12px 22px -10px rgb(196 44 132 / 0.6), inset 0 2px 0 rgb(255 255 255 / 0.28),
+    inset 0 -3px 6px rgb(70 10 45 / 0.28);
   --animate-bubble-in: bubble-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-typing-dot: typing-dot 1s ease-in-out infinite;
 
@@ -89,6 +109,9 @@
   --animate-nudge-left: nudge-left 1.1s ease-in-out infinite;
   --animate-nudge-right: nudge-right 1.1s ease-in-out infinite;
   --animate-shimmer: shimmer 1.4s linear infinite;
+
+  /* The site's one motion curve: weighted, decelerating into place. */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
   @keyframes rise {
     from {
@@ -226,22 +249,21 @@ html {
 
 body {
   background-color: var(--bestie-bg);
-  /* Fine diagonal hatch texture. */
-  background-image: repeating-linear-gradient(
-    135deg,
-    rgb(46 26 79 / 0.035) 0 1px,
-    transparent 1px 6px
-  );
   color: var(--bestie-ink);
   font-family: var(--font-sans);
+  caret-color: var(--bestie-pink-strong);
+  /* Long addresses and domains (legal pages, the sample intro) wrap instead of widening the page. */
+  overflow-wrap: break-word;
 }
 
-/* /signup chat background: lavender wash plus the same hatch as the body. */
+::selection {
+  background-color: var(--bestie-pink-pale);
+  color: var(--bestie-ink);
+}
+
+/* /signup chat and /all-set: a flat pale sky, so white bubbles and cards stand off it. */
 @utility chat-surface {
-  background-color: var(--bestie-bg);
-  background-image:
-    repeating-linear-gradient(135deg, rgb(46 26 79 / 0.035) 0 1px, transparent 1px 7px),
-    linear-gradient(177deg, var(--bestie-paper) 0%, var(--bestie-bg) 50%, var(--bestie-bg-deep) 100%);
+  background-color: var(--bestie-bg-deep);
 }
 
 /*
@@ -277,7 +299,7 @@ body {
     border-radius: 9999px;
     background: var(--bestie-paper);
     border: 3px solid var(--bestie-accent-strong);
-    box-shadow: 0 5px 10px -4px rgb(109 63 192 / 0.65);
+    box-shadow: 0 5px 10px -4px rgb(196 44 132 / 0.55);
     cursor: grab;
   }
   &::-moz-range-thumb {
@@ -293,20 +315,150 @@ body {
     outline: none;
   }
   &:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 4px rgb(109 63 192 / 0.35);
+    box-shadow: 0 0 0 4px rgb(196 44 132 / 0.35);
   }
   &:focus-visible::-moz-range-thumb {
-    box-shadow: 0 0 0 4px rgb(109 63 192 / 0.35);
+    box-shadow: 0 0 0 4px rgb(196 44 132 / 0.35);
   }
 }
 
-/* Frosted card used behind both email forms. */
+/* Frosted card on /welcome, /verify and /share-ok. */
 @utility glass-card {
   background: rgb(255 255 255 / 0.35);
   border: 1px solid rgb(255 255 255 / 0.6);
   box-shadow:
     0 1px 0 rgb(255 255 255 / 0.7) inset,
-    0 18px 40px -18px rgb(46 26 79 / 0.35);
+    0 18px 40px -18px rgb(8 40 58 / 0.3);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+/*
+  Named text styles (landing-page-design skill). Every size is a Tailwind scale step with its
+  own line height; use these instead of loose size + weight pairs.
+*/
+@utility heading-1 {
+  @apply text-6xl font-semibold tracking-tight;
+}
+@utility heading-2 {
+  @apply text-5xl font-semibold tracking-tight;
+}
+@utility heading-3 {
+  @apply text-4xl font-semibold tracking-tight;
+}
+@utility heading-4 {
+  @apply text-3xl font-semibold tracking-tight;
+}
+@utility heading-5 {
+  @apply text-2xl font-semibold;
+}
+@utility heading-6 {
+  @apply text-xl font-semibold;
+}
+@utility title-1 {
+  @apply text-xl font-medium;
+}
+@utility title-2 {
+  @apply text-lg font-medium;
+}
+@utility title-3 {
+  @apply text-base font-medium;
+}
+@utility title-4 {
+  @apply text-sm font-medium;
+}
+@utility body-1 {
+  @apply text-base font-semibold;
+}
+@utility body-2 {
+  @apply text-base font-medium;
+}
+@utility body-3 {
+  @apply text-base font-normal;
+}
+@utility body-4 {
+  @apply text-sm font-semibold;
+}
+@utility body-5 {
+  @apply text-sm font-medium;
+}
+@utility body-6 {
+  @apply text-sm font-normal;
+}
+@utility button-lg {
+  @apply text-lg font-semibold;
+}
+@utility button-md {
+  @apply text-base font-semibold;
+}
+@utility button-sm {
+  @apply text-sm font-semibold;
+}
+@utility caption-1 {
+  @apply text-sm font-medium;
+}
+@utility caption-2 {
+  @apply text-sm font-normal;
+}
+@utility caption-3 {
+  @apply text-xs font-semibold;
+}
+@utility caption-4 {
+  @apply text-xs font-medium;
+}
+@utility caption-5 {
+  @apply text-xs font-normal;
+}
+
+/*
+  /signup screen transitions (src/app/signup/chat-signup.tsx), one question per screen.
+  The new screen slides in over 260ms, the old one leaves in 160ms (EXIT_MS in chat-signup.tsx).
+  --screen-dir is 1 going forward and -1 going back. Reduced motion gets the fade only.
+  Motion only: no colors or fonts here, so a re-theme can leave this block alone.
+*/
+@theme {
+  --animate-screen-in: screen-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-screen-out: screen-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-fade-in: fade-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes screen-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--screen-dir, 1) * 28px));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes screen-out {
+    to {
+      opacity: 0;
+      transform: translateX(calc(var(--screen-dir, 1) * -20px));
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+  Landing header (site-header.tsx): the 1px rule under the sticky bar fades in over the first
+  120px of scroll. Without scroll-driven animations the rule just stays on.
+*/
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    animation: header-rule linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 120px;
+  }
+}
+@keyframes header-rule {
+  from {
+    border-bottom-color: transparent;
+  }
 }

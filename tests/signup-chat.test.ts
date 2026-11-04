@@ -19,6 +19,7 @@ import {
   stepForField,
   stepsFor,
   toPayload,
+  withAnswer,
   type Answers,
 } from "@/lib/signup-chat";
 import { SIGNUP_FIELDS, validateSignup } from "@/lib/signup-schema";
@@ -353,5 +354,64 @@ describe("toPayload", () => {
 
   it("never sends consent it didn't get", () => {
     expect(toPayload({ ...full(), smsConsent: undefined }).smsConsent).toBe(false);
+  });
+});
+
+describe("withAnswer (going back and changing an answer)", () => {
+  it("adds the answer without touching the input", () => {
+    const a = full();
+    const next = withAnswer(a, { gender: "woman" });
+    expect(next).toEqual({ ...full(), gender: "woman" });
+    expect(a.gender).toBe("man");
+  });
+
+  it("keeps every later answer when an earlier one changes", () => {
+    const next = withAnswer(full(), { firstName: "alex", neighborhood: "somerville", tenure: "new" });
+    const r = validateSignup(toPayload(next), TODAY);
+    expect(r.ok && [r.data.firstName, r.data.neighborhood, r.data.tenure, r.data.interests]).toEqual([
+      "alex",
+      "somerville",
+      "new",
+      ["red sox", "live music", "pickleball"],
+    ]);
+  });
+
+  it.each([
+    ["sam@gmail.com", "other", "sam@bu.edu", undefined], // a .edu has no "something else"
+    ["sam@gmail.com", "student", "sam@bu.edu", "student"],
+    ["sam@bu.edu", "professional", "sam@gmail.com", "professional"],
+    ["sam@gmail.com", "student", "sam@acme.io", undefined], // a work email answers it
+    ["sam@gmail.com", "professional", "sam@acme.io", "professional"], // same as what the work email says
+  ] as const)("%s + %s, then email %s, keeps life stage %j", (from, stage, to, kept) => {
+    const a: Answers = { ...full(), email: from, lifeStage: stage };
+    expect(withAnswer(a, { email: to }).lifeStage).toBe(kept);
+  });
+
+  it("a dropped life stage is asked again on the way forward", () => {
+    const next = withAnswer({ ...full(), email: "sam@gmail.com", lifeStage: "other" }, { email: "sam@bu.edu" });
+    expect(stepsFor(false, next.email)).toContain("lifeStage");
+    const r = validateSignup(toPayload(next), TODAY);
+    expect(!r.ok && Object.keys(r.errors)).toEqual(["lifeStage"]);
+    expect(stepForField("lifeStage")).toBe("lifeStage");
+  });
+
+  it("switching to a work email drops the question and still sends a valid payload", () => {
+    const next = withAnswer({ ...full(), email: "sam@gmail.com", lifeStage: "student" }, { email: "sam@acme.io" });
+    expect(stepsFor(false, next.email)).not.toContain("lifeStage");
+    const r = validateSignup(toPayload(next), TODAY);
+    expect(r.ok && [r.data.emailKind, r.data.lifeStage]).toEqual(["work", "professional"]);
+  });
+
+  it("changing a skipped answer to a real one, and back, round-trips", () => {
+    const skipped = withAnswer(full(), { saturday: "", lifeNow: [], icebreaker: "" });
+    const answered = withAnswer(skipped, { saturday: "climbing gym, then ramen", lifeNow: ["remote"] });
+    const r1 = validateSignup(toPayload(skipped), TODAY);
+    const r2 = validateSignup(toPayload(answered), TODAY);
+    expect(r1.ok && [r1.data.saturday, r1.data.lifeNow]).toEqual(["", []]);
+    expect(r2.ok && [r2.data.saturday, r2.data.lifeNow]).toEqual(["climbing gym, then ramen", ["remote"]]);
+  });
+
+  it("leaves the life stage alone while there is no valid email", () => {
+    expect(withAnswer({ lifeStage: "other" }, { firstName: "sam" }).lifeStage).toBe("other");
   });
 });

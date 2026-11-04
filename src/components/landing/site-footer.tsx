@@ -9,9 +9,7 @@ const focusRing =
 
 const resources = [
   { label: "careers", href: site.links.careers },
-  { label: "terms", href: site.links.terms },
-  { label: "privacy", href: site.links.privacy },
-  { label: "cookies", href: site.links.cookies },
+  { label: "terms and conditions", href: site.links.terms },
 ] as const;
 
 // Cache Components forbids `new Date()` in the prerendered shell; a cached scope is allowed.
@@ -22,7 +20,7 @@ async function CurrentYear() {
 }
 
 function FooterLink({ href, children }: { href: string; children: string }) {
-  const className = `rounded-sm text-bestie-ink-soft hover:text-bestie-ink hover:underline underline-offset-4 ${focusRing}`;
+  const className = `inline-block rounded-sm py-0.5 text-bestie-ink-soft hover:text-bestie-ink hover:underline underline-offset-4 ${focusRing}`;
   if (isExternal(href)) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
@@ -39,18 +37,14 @@ function FooterLink({ href, children }: { href: string; children: string }) {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-bestie-ink/10 px-4 pt-16 pb-10 sm:px-6">
-      <div className="mx-auto grid max-w-5xl gap-10 sm:grid-cols-[1fr_auto_auto] sm:gap-16">
-        <div>
-          <p className="font-display text-3xl font-semibold text-bestie-ink lowercase">{site.brand}</p>
-          <p className="mt-1 font-hand text-xl text-bestie-ink-soft">{site.tagline}</p>
-        </div>
-
-        <nav aria-labelledby="footer-resources">
-          <h2 id="footer-resources" className="text-sm font-semibold tracking-wide text-bestie-ink lowercase">
-            resources
-          </h2>
-          <ul role="list" className="mt-3 space-y-2 text-sm">
+    // One small line: legal links and the operator. Nothing else.
+    <footer className="border-t border-bestie-ink/12">
+      <div className="mx-auto flex max-w-[1296px] flex-col gap-2 px-4 py-4 text-sm text-bestie-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-12">
+        <p>
+          © <CurrentYear /> {site.legal.entity}
+        </p>
+        <nav aria-label="resources">
+          <ul role="list" className="flex flex-wrap gap-x-4 gap-y-1">
             {resources.map((r) => (
               <li key={r.label}>
                 <FooterLink href={r.href}>{r.label}</FooterLink>
@@ -58,23 +52,7 @@ export function SiteFooter() {
             ))}
           </ul>
         </nav>
-
-        <div>
-          <h2 className="text-sm font-semibold tracking-wide text-bestie-ink lowercase">contact</h2>
-          <p className="mt-3 text-sm">
-            <a
-              href={`mailto:${site.legal.email}`}
-              className={`rounded-sm text-bestie-ink-soft hover:text-bestie-ink hover:underline underline-offset-4 ${focusRing}`}
-            >
-              {site.legal.email}
-            </a>
-          </p>
-        </div>
       </div>
-
-      <p className="mx-auto mt-12 max-w-5xl text-xs text-bestie-ink-soft">
-        © <CurrentYear /> {site.legal.entity}. {site.name} is operated by {site.legal.entity}.
-      </p>
     </footer>
   );
 }

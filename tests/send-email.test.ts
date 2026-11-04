@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureLogs } from "./helpers";
+import { site } from "@/config/site";
 
 const { idempotencyKey, sendVerificationEmail, verificationHtml, verificationText } = await import(
   "@/lib/server/email"
@@ -75,7 +76,7 @@ describe("sendVerificationEmail", () => {
     const html = verificationHtml('https://x.test/verify?token=a"b<c');
     expect(html).not.toMatch(/<img/i);
     expect(html).toContain("a&quot;b&lt;c");
-    expect(html).toContain("#ebe4f7"); // lavender brand background
+    expect(html).toContain(site.colors.bg); // brand background
     expect(verificationText(URL_)).toContain("confirm my email");
   });
 

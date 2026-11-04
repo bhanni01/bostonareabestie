@@ -27,7 +27,6 @@ export default function VerifyPage() {
           href="/"
           aria-label={`${site.name} home`}
           className="rounded-md font-display text-2xl font-semibold tracking-tight text-bestie-ink lowercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bestie-ink sm:text-3xl"
-          style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}
         >
           {site.brand}
         </Link>
