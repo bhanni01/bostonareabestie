@@ -235,7 +235,7 @@ type ScreenProps = {
   dir: Dir;
 };
 
-/** One question: bestie's bubbles sit just above the reply bar, like the newest lines of a thread. */
+/** One question: bestie's bubbles with the reply right under them, near the top of the screen. */
 function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, live, animate, dir }: ScreenProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -267,20 +267,25 @@ function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, li
       <h2 id={`${id}-heading`} ref={headingRef} tabIndex={-1} className="sr-only">
         {heading}
       </h2>
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-1 pb-4">
-        <div ref={contentRef} className="mt-auto flex flex-col gap-1">
-          {lines.map((m, i) => (
-            <BotBubble key={m.key} text={m.text} first={i === 0} tail={i === lines.length - 1} />
-          ))}
-          {typing ? <TypingBubble /> : null}
-        </div>
-      </div>
-      <div className="relative z-10 border-t border-bestie-ink/10 bg-bestie-paper/85 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
-        <div
-          inert={replyHidden}
-          className={`flex flex-col gap-2.5 transition-opacity duration-200 motion-reduce:transition-none ${replyHidden ? "opacity-0" : ""}`}
-        >
-          {reply}
+      <div
+        ref={scrollRef}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-6 pb-[max(16px,env(safe-area-inset-bottom))] sm:pt-10"
+      >
+        {/* The question and its reply sit together near the top, not pinned to the bottom edge,
+            so the screen never opens with an empty top half. */}
+        <div ref={contentRef} className="flex flex-col">
+          <div className="flex flex-col gap-1">
+            {lines.map((m, i) => (
+              <BotBubble key={m.key} text={m.text} first={i === 0} tail={i === lines.length - 1} />
+            ))}
+            {typing ? <TypingBubble /> : null}
+          </div>
+          <div
+            inert={replyHidden}
+            className={`mt-5 flex flex-col gap-2.5 px-1 transition-opacity duration-200 motion-reduce:transition-none ${replyHidden ? "opacity-0" : ""}`}
+          >
+            {reply}
+          </div>
         </div>
       </div>
     </section>

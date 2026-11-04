@@ -20,7 +20,7 @@ export const hero = {
 export const emailFormCopy = {
   placeholder: "your email",
   inputLabel: "your email",
-  hint: "any email works. work or school helps us match you.",
+  hint: "any email works. work or school helps us match you better.",
   submitLabel: "find my bestie",
   submittingLabel: "one sec…",
   malformedError: "enter a valid email",

@@ -67,12 +67,13 @@ function ChatSkeleton() {
       className="chat-surface fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden sm:static sm:h-[min(844px,calc(100dvh-48px))] sm:w-[420px] sm:rounded-[36px] sm:shadow-[0_40px_80px_-30px_rgb(8_40_58/0.55)] sm:ring-1 sm:ring-white/70"
     >
       <div className="h-[92px] border-b border-bestie-ink/10 bg-bestie-paper/80" />
-      <div className="flex flex-1 flex-col justify-end gap-2 p-4">
+      {/* Same shape as the chat: bubbles and the reply near the top. */}
+      <div className="flex flex-1 flex-col gap-2 px-4 pt-6 sm:pt-10">
         {[0, 1].map((i) => (
           <div key={i} className="h-11 w-3/4 animate-pulse rounded-[20px] bg-bestie-paper/80 motion-reduce:animate-none" />
         ))}
+        <div className="mt-5 h-12 animate-pulse rounded-full bg-bestie-paper/80 motion-reduce:animate-none" />
       </div>
-      <div className="h-[76px] border-t border-bestie-ink/10 bg-bestie-paper/85" />
     </div>
   );
 }
