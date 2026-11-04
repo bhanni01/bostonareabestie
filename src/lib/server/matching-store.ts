@@ -87,6 +87,11 @@ export interface MatchingStore {
   claimFinishProfile(signupId: number): Promise<boolean>;
   /** Undoes a claim whose email surely never went out, so the next click tries again. */
   releaseFinishProfile(signupId: number): Promise<void>;
+  // "finish signing up" (migration 009): leads whose email never became a signup or a pending
+  // submission, and who haven't been sent this email yet.
+  listFinishSignup(): Promise<Array<{ id: number; email: string }>>;
+  claimFinishSignup(leadId: number): Promise<boolean>;
+  releaseFinishSignup(leadId: number): Promise<void>;
 }
 
 export type FinishProfileMember = {
@@ -654,6 +659,45 @@ export function createSupabaseMatchingStore(baseUrl: string, serviceKey: string)
       return Array.isArray(body) && body.length === 1;
     },
 
+    async listFinishSignup() {
+      const [leads, signups, pending] = await Promise.all([
+        getAll("leads?select=id,email&finish_signup_sent_at=is.null&order=id.asc"),
+        getAll("signups?select=email&order=id.asc"),
+        getAll("email_verifications?select=email&submission=not.is.null&order=id.asc"),
+      ]);
+      const taken = new Set([...signups, ...pending].map((r) => (text(r.email) ?? "").toLowerCase()));
+      return leads.flatMap((r) => {
+        const id = int(r.id);
+        const email = text(r.email);
+        return id === null || !email || taken.has(email.toLowerCase()) ? [] : [{ id, email }];
+      });
+    },
+
+    async claimFinishSignup(leadId) {
+      const body = await call(
+        `leads?id=eq.${Math.floor(leadId)}&finish_signup_sent_at=is.null`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ finish_signup_sent_at: new Date().toISOString() }),
+        },
+        false,
+      );
+      return Array.isArray(body) && body.length === 1;
+    },
+
+    async releaseFinishSignup(leadId) {
+      await call(
+        `leads?id=eq.${Math.floor(leadId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ finish_signup_sent_at: null }),
+        },
+        true,
+      );
+    },
+
     async releaseFinishProfile(signupId) {
       await call(
         `signups?id=eq.${Math.floor(signupId)}`,
@@ -1066,6 +1110,15 @@ export function createMemoryMatchingStore(
       const s = signups.get(signupId);
       if (s) s.finish_profile_sent_at = null;
     },
+
+    // The dev store has no leads table.
+    async listFinishSignup() {
+      return [];
+    },
+    async claimFinishSignup() {
+      return false;
+    },
+    async releaseFinishSignup() {},
   };
 }
 

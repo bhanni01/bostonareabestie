@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { site } from "@/config/site";
-import { finishProfileCopy, introEmailCopy, matchEmailFooter, shareConsentEmailCopy } from "@/content/email";
+import { finishProfileCopy, finishSignupCopy, introEmailCopy, matchEmailFooter, shareConsentEmailCopy } from "@/content/email";
 import { pronounOptions } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
 import type { EmailPhoto } from "@/lib/email-photo";
@@ -262,9 +262,12 @@ export function finishProfilePhotoUrl(photo: EmailPhoto = "walk"): string {
   return new URL(`/photos/${finishProfileCopy.photos[photo].file}`, site.url).toString();
 }
 
-export function finishProfileText(firstName: string, url = finishProfileUrl()): string {
-  const c = finishProfileCopy;
-  return [c.heading(cleanLine(firstName, 50)), "", ...c.body.flatMap((l) => [l, ""]), `${c.button}: ${url}`, c.time, "", c.ignore, "", c.signoff, "", ...footerLines()].join("\n");
+/** The two "come back and finish" emails share one layout; only the words differ. */
+type NudgeCopy = typeof finishProfileCopy | typeof finishSignupCopy;
+
+export function finishProfileText(firstName: string, url = finishProfileUrl(), c: NudgeCopy = finishProfileCopy): string {
+  const footer = c === finishSignupCopy ? footerLines().slice(1) : footerLines();
+  return [c.heading(cleanLine(firstName, 50)), "", ...c.body.flatMap((l) => [l, ""]), `${c.button}: ${url}`, c.time, "", c.ignore, "", c.signoff, "", ...footer].join("\n");
 }
 
 /** Landing-page look: serif type, white, one pink button, and one motion-blurred photo at the bottom. Images may be off; the email still reads. */
@@ -273,15 +276,17 @@ export function finishProfileHtml(
   photo: EmailPhoto = "walk",
   url = finishProfileUrl(),
   photoUrl = finishProfilePhotoUrl(photo),
+  c: NudgeCopy = finishProfileCopy,
 ): string {
-  const c = finishProfileCopy;
   const col = site.colors;
   const href = escapeHtml(url);
   const serif = "'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif";
   const body = c.body
     .map((l) => `<p style="margin:0 0 14px;font-size:17px;line-height:1.55;color:${col.inkSoft};">${escapeHtml(l)}</p>`)
     .join("");
-  const footer = footerLines()
+  // Leads aren't members yet, so their footer skips the "pause intros" line; their opt-out is in the body.
+  const lines = c === finishSignupCopy ? footerLines().slice(1) : footerLines();
+  const footer = lines
     .map((l) => `<p style="margin:6px 0 0;font-size:12px;line-height:1.5;color:${col.inkSoft};">${escapeHtml(l)}</p>`)
     .join("");
   return `<!doctype html>
@@ -312,7 +317,7 @@ ${body}
 
 // ---- Sending ------------------------------------------------------------------------------
 
-type Payload = { to: string[]; subject: string; text: string; html: string };
+type Payload = { to: string[]; subject: string; text: string; html: string; reply_to?: string };
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -428,6 +433,28 @@ export async function sendFinishProfileEmail(
     `finish-${member.id}`,
     "finish_email",
     { signupId: member.id, photo },
+  );
+}
+
+/** One "finish signing up" email to one lead. Key `lead-<lead id>`: a retry within 24h never sends twice. */
+export async function sendFinishSignupEmail(lead: { id: number; email: string }, photo: EmailPhoto): Promise<EmailSend> {
+  const check = checkEmail(lead.email);
+  if (!check.ok) {
+    logServer("error", "lead_email_failed", { leadId: lead.id, code: "bad_address" });
+    return { ok: false, code: "bad_address" };
+  }
+  return postEmail(
+    {
+      to: [check.email],
+      subject: finishSignupCopy.subject,
+      text: finishProfileText("", finishProfileUrl(), finishSignupCopy),
+      html: finishProfileHtml("", photo, finishProfileUrl(), finishProfilePhotoUrl(photo), finishSignupCopy),
+      // Opt-out replies go to a person, not to the intro inbox.
+      reply_to: site.legal.email,
+    },
+    `lead-${lead.id}`,
+    "lead_email",
+    { leadId: lead.id, photo },
   );
 }
 

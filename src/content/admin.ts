@@ -32,6 +32,11 @@ export const adminPage = {
   finishConfirm: (n: number) => `i checked these ${n} people`,
   finishButton: (n: number) => `send ${n} finish-your-profile ${n === 1 ? "email" : "emails"}`,
   photoNames: { walk: "walking photo", friends: "two friends photo", roadTrip: "road trip photo" },
+  leadsHeading: "leads: finish signing up",
+  leadsNote:
+    "emails typed on the home page that never finished the questions. each gets one email, ever. the three photos take turns.",
+  leadsConfirm: (n: number) => `i checked these ${n} leads`,
+  leadsButton: (n: number) => `send ${n} finish-signing-up ${n === 1 ? "email" : "emails"}`,
 
   poolHeading: "this week's pool",
   pool: (n: number) => `${n} ${n === 1 ? "member is" : "members are"} ready to match.`,
@@ -121,6 +126,10 @@ export const adminPage = {
       `finish-your-profile email sent to ${c.n} ${c.n === 1 ? "person" : "people"}.${c.f ? ` ${c.f} failed: click again to retry them.` : ""}${c.left ? ` ${c.left} not started: click again.` : ""}`,
     finish_none: () => "nobody is waiting for the finish-your-profile email.",
     finish_failed: () => "couldn't load the early signups. if this keeps happening, run migration 009.",
+    leads_sent: (c: AdminCounts) =>
+      `finish-signing-up email sent to ${c.n} ${c.n === 1 ? "lead" : "leads"}.${c.f ? ` ${c.f} failed: click again to retry them.` : ""}${c.left ? ` ${c.left} not started: click again.` : ""}`,
+    leads_none: () => "no leads are waiting for the finish-signing-up email.",
+    leads_failed: () => "couldn't load the leads. if this keeps happening, run migration 009.",
     unavailable: () => "the matching store isn't configured.",
     bad_request: () => "that form was incomplete. refresh and try again.",
   },

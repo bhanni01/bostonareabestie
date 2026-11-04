@@ -26,3 +26,10 @@ describe("emailPhotoFor", () => {
     expect(emailPhotoFor({ age: null, gender: null, meet: null })).toBe("walk");
   });
 });
+
+describe("leadPhotoFor", () => {
+  it("takes turns through the three photos by lead id", async () => {
+    const { leadPhotoFor } = await import("@/lib/email-photo");
+    expect([0, 1, 2, 3].map(leadPhotoFor)).toEqual(["walk", "friends", "roadTrip", "walk"]);
+  });
+});

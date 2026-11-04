@@ -14,6 +14,12 @@ export type PhotoFacts = {
   meet: string | null;
 };
 
+/** Leads gave us only an email, so the three photos take turns by lead id. */
+export function leadPhotoFor(leadId: number): EmailPhoto {
+  const photos: readonly EmailPhoto[] = ["walk", "friends", "roadTrip"];
+  return photos[Math.abs(Math.floor(leadId)) % photos.length] ?? "walk";
+}
+
 export function emailPhotoFor({ age, gender, meet }: PhotoFacts): EmailPhoto {
   if ((age !== null && age >= 35) || meet === "everyone") return "walk";
   if (meet === "women" && (gender === "woman" || gender === null)) return "friends";

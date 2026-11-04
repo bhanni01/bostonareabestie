@@ -25,11 +25,8 @@ const helloEmail = site.legal.email;
 export const matchEmailFooter = {
   pause: `pause or stop intros: reply to this email or email ${helloEmail}`,
   company: site.legal.entity,
-  /**
-   * Postal address for the footer. Empty until the owner adds one; /admin lists it as a setup
-   * problem while it is empty.
-   */
-  postalAddress: "",
+  /** AlmaData LLC's mailing address (Arizona filing). US anti-spam law wants one in these emails. */
+  postalAddress: "4539 N 22nd St, STE N, Phoenix, AZ 85016",
 } as const;
 
 export const introEmailCopy = {
@@ -94,4 +91,22 @@ export const finishProfileCopy = {
   time: "it takes about two minutes. most answers are one tap.",
   ignore: "if this wasn't you, or you've changed your mind, ignore this email and we won't write again.",
   signoff: "see you thursday, boston area bestie",
+} as const;
+
+// ---- Finish signing up (leads) ----------------------------------------------------------------
+// For people who typed their email on the home page but never answered the questions. We only
+// have their email, so no name. Same look and photos as finishProfileCopy.
+export const finishSignupCopy = {
+  subject: "finish signing up for this thursday's intros",
+  preheader: "a few questions, about two minutes, and you're in.",
+  heading: () => "you're almost signed up",
+  body: [
+    "you started signing up for boston area bestie but didn't get to the questions.",
+    "answer them before thursday and you're in the pool for this week's intros. we email you someone new in boston, sometimes a small group.",
+  ],
+  button: "finish signing up",
+  time: "it takes about two minutes. most answers are one tap.",
+  ignore: `don't want emails from us? reply to this email or write to ${helloEmail} and we'll stop. otherwise this is the only reminder we send.`,
+  signoff: "boston area bestie",
+  photos: finishProfileCopy.photos,
 } as const;

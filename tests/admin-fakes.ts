@@ -99,6 +99,9 @@ export function fakeStore(
     listFinishProfile: vi.fn<MatchingStore["listFinishProfile"]>(async () => []),
     claimFinishProfile: vi.fn<MatchingStore["claimFinishProfile"]>(async () => true),
     releaseFinishProfile: vi.fn<MatchingStore["releaseFinishProfile"]>(async () => {}),
+    listFinishSignup: vi.fn<MatchingStore["listFinishSignup"]>(async () => []),
+    claimFinishSignup: vi.fn<MatchingStore["claimFinishSignup"]>(async () => true),
+    releaseFinishSignup: vi.fn<MatchingStore["releaseFinishSignup"]>(async () => {}),
   };
   return store satisfies MatchingStore;
 }

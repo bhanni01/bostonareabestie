@@ -1,4 +1,4 @@
--- Migration 009: remember who got the "finish your profile" email.
+-- Migration 009: who got the "finish your profile" and "finish signing up" emails.
 -- Paste the whole file into Supabase > SQL Editor and click Run.
 -- Safe to run twice. Every line is under 90 characters. Needs 008.
 --
@@ -14,6 +14,11 @@ begin;
 
 alter table public.signups
   add column if not exists finish_profile_sent_at timestamptz;
+
+-- Same idea for leads (an email typed on the home page, never finished): when
+-- they got the one "finish signing up" email.
+alter table public.leads
+  add column if not exists finish_signup_sent_at timestamptz;
 
 -- The view froze the signups columns when it was made (see 006 and 008). Same
 -- definition again so the new column shows up in it.

@@ -313,6 +313,7 @@ const privacy: LegalDoc = {
             "To create and verify your account and keep it secure, including emailing you a link to confirm your email address.",
             "To suggest and send introductions that match your preferences and those of the members you are introduced to.",
             "To email you introductions, and to email or text you about your account and changes to the Service.",
+            "If you give us your email but don't finish signing up, to send you one reminder to finish. Every reminder says how to stop emails from us, and we stop when you ask.",
             "To keep members safe, investigate reports, and prevent fraud, spam and abuse.",
             "To understand which campaigns and features work, and to improve the Service.",
             "To comply with the law and enforce our Terms.",

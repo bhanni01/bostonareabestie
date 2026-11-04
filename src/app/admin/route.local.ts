@@ -1,5 +1,5 @@
 import { adminPage as copy, isAdminResult, type AdminCounts } from "@/content/admin";
-import { emailPhotoFor } from "@/lib/email-photo";
+import { emailPhotoFor, leadPhotoFor } from "@/lib/email-photo";
 import { runMatching } from "@/lib/matching";
 import type { MatchRun, Member, Unmatched } from "@/lib/matching/types";
 import { adminHeaders, adminNotAllowed, guardAdmin } from "@/lib/server/admin-auth";
@@ -302,6 +302,23 @@ export async function GET(request: Request) {
 <form method="post" action="/admin/finish"><input type="hidden" name="expected" value="${early.length}">
 <label><input type="checkbox" name="confirm" value="1" required> ${esc(copy.finishConfirm(early.length))}</label>
 <button>${esc(copy.finishButton(early.length))}</button></form></section>`);
+  }
+
+  // Leads: the one-time "finish signing up" email (migration 009). Addresses stay off the page.
+  const leads = await store.listFinishSignup().catch((err: unknown) => {
+    logServer("error", "admin_leads_list_failed", storeErrorFields(err));
+    return null;
+  });
+  if (leads && leads.length > 0) {
+    const counts = { walk: 0, friends: 0, roadTrip: 0 };
+    for (const l of leads) counts[leadPhotoFor(l.id)]++;
+    const split = (Object.keys(counts) as Array<keyof typeof counts>)
+      .map((k) => `${counts[k]} ${copy.photoNames[k]}`)
+      .join(", ");
+    parts.push(`<section><h2>${esc(copy.leadsHeading)}</h2>${p(copy.leadsNote, "note")}${p(`${leads.length} leads: ${split}`)}
+<form method="post" action="/admin/leads"><input type="hidden" name="expected" value="${leads.length}">
+<label><input type="checkbox" name="confirm" value="1" required> ${esc(copy.leadsConfirm(leads.length))}</label>
+<button>${esc(copy.leadsButton(leads.length))}</button></form></section>`);
   }
 
   if (!round) {
