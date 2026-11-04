@@ -1,5 +1,4 @@
 import { adminPage as copy, isAdminResult, type AdminCounts } from "@/content/admin";
-import { matchEmailFooter } from "@/content/email";
 import { runMatching } from "@/lib/matching";
 import type { MatchRun, Member, Unmatched } from "@/lib/matching/types";
 import { adminHeaders, adminNotAllowed, guardAdmin } from "@/lib/server/admin-auth";
@@ -244,7 +243,6 @@ export async function GET(request: Request) {
   else if (store.kind === "memory") problems.push(copy.setup.memoryStore);
   if (!resendConfigured()) problems.push(copy.setup.noResend);
   if (matchFrom().problem) problems.push(copy.setup.badFrom);
-  if (!matchEmailFooter.postalAddress) problems.push(copy.setup.noPostalAddress);
 
   const setup = () =>
     problems.length

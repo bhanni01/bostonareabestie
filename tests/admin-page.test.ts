@@ -22,6 +22,7 @@ let logs: ReturnType<typeof captureLogs>;
 
 beforeEach(() => {
   vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+  vi.stubEnv("ADMIN_LOCAL", "1");
   vi.stubEnv("RESEND_API_KEY", "re_key");
   resetAdminFailures();
   fetchMock.mockReset();

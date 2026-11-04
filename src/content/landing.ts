@@ -228,7 +228,6 @@ export const allSetPage = {
   // `icon` picks the step's icon in src/app/all-set/page.tsx. Bodies fit one line at 375px.
   nextSteps: [
     { icon: "text", title: "one intro, by email", body: "we email you one intro on thursday" },
-    { icon: "mutual", title: "it's mutual", body: "they'd pick you too" },
     { icon: "hi", title: "say hi", body: "reply all to say hi" },
     { icon: "notify", title: "watch your inbox", body: "check spam if it's not there" },
   ],

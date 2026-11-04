@@ -16,7 +16,6 @@ export const adminPage = {
     loadFailed: "couldn't load from the database. refresh to try again.",
     noResend: "RESEND_API_KEY is not set, so nothing can be emailed.",
     badFrom: "MATCH_FROM_EMAIL must be an address on @bostonareabestie.com. using bestie@bostonareabestie.com.",
-    noPostalAddress: "no postal address in the email footer yet: fill in matchEmailFooter.postalAddress in src/content/email.ts.",
   },
   quota: (sent: number, cap: number) =>
     `emails sent today: ${sent} of ${cap} (RESEND_DAILY_CAP). ${Math.max(0, cap - sent)} more fit today.`,

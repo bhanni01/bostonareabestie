@@ -33,6 +33,7 @@ function location(res: Response): URLSearchParams {
 
 beforeEach(() => {
   vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+  vi.stubEnv("ADMIN_LOCAL", "1");
   vi.stubEnv("RESEND_API_KEY", KEY);
   vi.stubEnv("NODE_ENV", "production");
   resetAdminFailures();

@@ -51,6 +51,8 @@ const pageExtensions = process.env.VERCEL
 
 const nextConfig: NextConfig = {
   pageExtensions,
+  // `npm run admin` builds into its own folder, so it can run next to `npm run dev`.
+  ...(process.env.ADMIN_LOCAL === "1" ? { distDir: ".next-admin" } : {}),
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

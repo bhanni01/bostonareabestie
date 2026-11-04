@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowLeftRight,
-  BellRing,
+    BellRing,
   Calendar,
   Check,
   ChevronLeft,
@@ -35,8 +34,6 @@ function StepIcon({ name }: { name: StepIconName }) {
   switch (name) {
     case "text":
       return <MessageCircle size={18} />;
-    case "mutual":
-      return <ArrowLeftRight size={18} />;
     case "hi":
       return <Smile size={18} />;
     case "notify":

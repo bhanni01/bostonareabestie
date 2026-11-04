@@ -4,8 +4,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { getClientIp } from "@/lib/server/client-ip";
 import { logServer } from "@/lib/server/store";
 
-// /admin only runs on the owner's machine (`npm run dev` with the production env vars). On any
-// Vercel deployment it answers 404, so the matching tools are never online.
+// /admin only runs on the owner's machine, and only under `npm run admin` (ADMIN_LOCAL=1, bound to
+// 127.0.0.1). Plain `npm run dev`, any other device on the network, and every Vercel deployment get
+// a 404, so the matching tools are never online. (Vercel builds also leave the route files out:
+// they end in .local.ts, see next.config.ts.)
 //
 // It uses HTTP Basic auth against the ADMIN_PASSWORD env var. The browser shows its own
 // login box and remembers the password for the tab, so the pages need no login form, session
@@ -37,9 +39,18 @@ export function basicPassword(header: string | null): string | null {
   return colon === -1 ? null : decoded.slice(colon + 1);
 }
 
+/** localhost, 127.0.0.1 or [::1], any port. A missing Host header (tests) counts as local. */
+export function isLoopbackHost(host: string | null): boolean {
+  if (host === null) return true;
+  const name = host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0];
+  return name === "localhost" || name === "127.0.0.1" || name === "[::1]";
+}
+
 export function checkAdminAuth(headers: Headers): AdminAuth {
-  // Local only: no Vercel deployment (production or preview) ever serves the admin.
+  // Local only: never on Vercel, only when started with `npm run admin`, only from this machine.
   if (process.env.VERCEL || process.env.VERCEL_ENV) return { ok: false, reason: "not_local" };
+  if (process.env.ADMIN_LOCAL !== "1") return { ok: false, reason: "not_local" };
+  if (!isLoopbackHost(headers.get("host"))) return { ok: false, reason: "not_local" };
 
   const secret = process.env.ADMIN_PASSWORD?.trim();
   if (!secret) return { ok: false, reason: "unconfigured" };
@@ -76,7 +87,7 @@ export function adminChallenge(reason: AdminAuthFailure): Response {
   const text =
     reason === "unauthorized"
       ? "Wrong password."
-      : `Admin is off. Set ADMIN_PASSWORD (${MIN_ADMIN_PASSWORD}+ characters) in .env.local and restart npm run dev.`;
+      : `Admin is off. Set ADMIN_PASSWORD (${MIN_ADMIN_PASSWORD}+ characters) in .env.local and restart npm run admin.`;
   return adminText(401, text, { "WWW-Authenticate": 'Basic realm="bestie admin", charset="UTF-8"' });
 }
 

@@ -68,6 +68,9 @@ type Msg = { key: string; text: string };
 type Notice = { id: number; step: StepId | null; text: string };
 /** A question, or "end": sending, then done or failed. */
 type ScreenKey = StepId | "end";
+
+/** Steps answered by typing: their input docks at the bottom of the screen, by the keyboard. */
+const TYPED_STEPS: ReadonlySet<ScreenKey> = new Set<ScreenKey>(["email", "firstName", "birthday", "phone", "icebreaker"]);
 /** 1 moves forward, -1 goes back. */
 type Dir = 1 | -1;
 /** Everything one screen shows, so the screen on its way out can be drawn as it was. */
@@ -228,6 +231,8 @@ type ScreenProps = {
   reply: ReactNode;
   /** While bestie types, the controls keep their space (nothing jumps) but stay hidden and inert. */
   replyHidden: boolean;
+  /** Typed answers dock at the bottom; tap answers sit under the question. */
+  docked: boolean;
   /** false while it slides out: inert and hidden from assistive tech. */
   live: boolean;
   /** Slide in or out. Off for the screen the page loads with. */
@@ -235,8 +240,8 @@ type ScreenProps = {
   dir: Dir;
 };
 
-/** One question: bestie's bubbles with the reply right under them, near the top of the screen. */
-function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, live, animate, dir }: ScreenProps) {
+/** One question: bestie's bubbles from the top; tap answers under them, typed answers docked at the bottom. */
+function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, docked, live, animate, dir }: ScreenProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -255,6 +260,14 @@ function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, li
   }, []);
 
   const place = live ? "relative z-10 flex-1" : "pointer-events-none absolute inset-0 z-0 motion-reduce:hidden";
+  const replyBox = (
+    <div
+      inert={replyHidden}
+      className={`flex flex-col gap-2.5 transition-opacity duration-200 motion-reduce:transition-none ${replyHidden ? "opacity-0" : ""}`}
+    >
+      {reply}
+    </div>
+  );
   const motion = !animate ? "" : live ? "motion-safe:animate-screen-in motion-reduce:animate-fade-in" : "motion-safe:animate-screen-out";
 
   return (
@@ -267,12 +280,9 @@ function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, li
       <h2 id={`${id}-heading`} ref={headingRef} tabIndex={-1} className="sr-only">
         {heading}
       </h2>
-      <div
-        ref={scrollRef}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-6 pb-[max(16px,env(safe-area-inset-bottom))] sm:pt-10"
-      >
-        {/* The question and its reply sit together near the top, not pinned to the bottom edge,
-            so the screen never opens with an empty top half. */}
+      {/* Bestie's lines start at the top. Tap answers sit right under them; typed answers (name,
+          birthday, email, phone, intro question) dock at the bottom, next to the keyboard. */}
+      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-6 pb-4 sm:pt-10">
         <div ref={contentRef} className="flex flex-col">
           <div className="flex flex-col gap-1">
             {lines.map((m, i) => (
@@ -280,14 +290,14 @@ function Screen({ id, heading, headingRef, lines, typing, reply, replyHidden, li
             ))}
             {typing ? <TypingBubble /> : null}
           </div>
-          <div
-            inert={replyHidden}
-            className={`mt-5 flex flex-col gap-2.5 px-1 transition-opacity duration-200 motion-reduce:transition-none ${replyHidden ? "opacity-0" : ""}`}
-          >
-            {reply}
-          </div>
+          {docked ? null : <div className="mt-5 px-1">{replyBox}</div>}
         </div>
       </div>
+      {docked ? (
+        <div className="relative z-10 border-t border-bestie-ink/10 bg-bestie-paper/85 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
+          {replyBox}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -795,6 +805,7 @@ export function ChatSignup({ initialEmail }: { initialEmail: string }) {
         typing={v.typing}
         reply={replyOf(v)}
         replyHidden={v.key !== "end" && v.typing}
+        docked={TYPED_STEPS.has(v.key)}
         live={live}
         animate={interacted}
         dir={d}

@@ -15,6 +15,7 @@ const { resetAdminFailures, ADMIN_MAX_FAILURES } = await import("@/lib/server/ad
 let logs: ReturnType<typeof captureLogs>;
 beforeEach(() => {
   vi.stubEnv("ADMIN_PASSWORD", PASSWORD);
+  vi.stubEnv("ADMIN_LOCAL", "1");
   vi.stubEnv("RESEND_API_KEY", "re_test");
   vi.mocked(getMatchingStore).mockReturnValue(fakeStore());
   resetAdminFailures();
@@ -63,6 +64,22 @@ describe("admin auth", () => {
     const res = await GET(adminGet("/admin", { authorization: basic(value) }));
     expect(res.status).toBe(401);
     expect(await res.text()).toContain("Admin is off");
+  });
+
+  it("does not exist under plain npm run dev (no ADMIN_LOCAL)", async () => {
+    vi.stubEnv("ADMIN_LOCAL", "");
+    const res = await GET(adminGet("/admin", { authorization: basic(PASSWORD) }));
+    expect(res.status).toBe(404);
+  });
+
+  it("does not answer other devices on the network", async () => {
+    const res = await GET(adminGet("/admin", { authorization: basic(PASSWORD), host: "192.168.1.20:3001" }));
+    expect(res.status).toBe(404);
+  });
+
+  it.each(["localhost:3001", "127.0.0.1:3001", "[::1]:3001"])("answers on %s", async (host) => {
+    const res = await GET(adminGet("/admin", { authorization: basic(PASSWORD), host }));
+    expect(res.status).toBe(200);
   });
 
   it.each(["production", "preview"])("does not exist on Vercel %s deployments (404, no login box)", async (env) => {
