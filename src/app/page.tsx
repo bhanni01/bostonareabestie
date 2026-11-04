@@ -19,8 +19,8 @@ export default function Home() {
   return (
     // One font for the whole landing (docs/design/SIMPLE.md). Set here, not on <html>, so other
     // routes keep their own fonts and never preload this one.
-    <div className={`${sourceSerif.className} flex min-h-svh flex-col bg-bestie-paper`}>
-      <main id="main" className="flex flex-1 flex-col">
+    <div className={`${sourceSerif.className} bg-bestie-paper`}>
+      <main id="main">
         <Hero />
       </main>
       <SiteFooter />

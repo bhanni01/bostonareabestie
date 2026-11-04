@@ -14,12 +14,12 @@ export function Hero() {
     // z-index under the keyboard overlay, which is portaled to <body>.
     <section
       aria-labelledby="hero-heading"
-      className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+      className="flex min-h-svh flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >
       <AttributionCapture />
 
       {/* Text on plain white, never over the photo. On desktop it sits centered in the left half, and
-          the hero plus the footer fill the screen at any size, from a laptop to a 27-inch monitor. */}
+          the hero fills exactly one screen at any size; the footer sits just below it. */}
       <div className="px-4 pt-8 pb-9 sm:px-6 sm:pt-12 lg:w-full lg:max-w-[40rem] lg:self-center lg:justify-self-center lg:px-12 lg:py-20 2xl:max-w-[50rem]">
         <h1
           id="hero-heading"

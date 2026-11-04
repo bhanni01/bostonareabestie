@@ -36,7 +36,7 @@ export const matchReasons: MatchReasons = {
     recently_single: "you're both recently single",
     career_change: "you're both in the middle of a career change",
   },
-  lifeNowFallback: "you're in the same season of life",
+  lifeNowFallback: "you're at a similar point in life",
   lifeNowGroup: {
     new_job: (n: number) => `${n} of you just started new jobs`,
     new_grad: (n: number) => `${n} of you are fresh grads`,
@@ -45,7 +45,7 @@ export const matchReasons: MatchReasons = {
     recently_single: (n: number) => `${n} of you are recently single`,
     career_change: (n: number) => `${n} of you are changing careers`,
   },
-  lifeNowGroupFallback: (n: number) => `${n} of you are in the same season of life`,
+  lifeNowGroupFallback: (n: number) => `${n} of you are at a similar point in life`,
 
   interestOne: [
     (a: string) => `you're both into ${a}`,

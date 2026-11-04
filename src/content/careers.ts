@@ -15,7 +15,7 @@ export type Role = {
 export const careersCopy = {
   heading: "work with us in boston.",
   intro:
-    "boston area bestie emails adults in boston one new person to meet each thursday, for free. we're a small team and we're hiring two people.",
+    "boston area bestie emails adults in boston a free intro to someone new each thursday, sometimes a small group. we're a small team and we're hiring two people.",
   rolesHeading: "open roles",
   applyHeading: "how to apply",
   apply: `email ${site.legal.email} with the role in the subject line. send a few lines about you, links to things you've built or grown, and why you want to work on this. no cover letter needed.`,
@@ -41,7 +41,7 @@ export const roles: readonly Role[] = [
         items: [
           "own signups end to end: channels, landing page, the signup chat and email confirmation rates.",
           "run campus and neighborhood launches across boston, cambridge and somerville: student groups, run clubs, offices, events.",
-          "test fast and keep score: pick the number, ship the experiment, read the result, keep what works.",
+          "run small experiments, measure them and keep what works.",
           "set up referrals that members are happy to share.",
           "talk to members every week and turn what they say into what we build next.",
           "find partners who already gather people: coffee shops, gyms, alumni groups, employers.",

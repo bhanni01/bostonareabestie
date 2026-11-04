@@ -161,7 +161,7 @@ export const chatCopy = {
   lines: {
     greeting: [
       "hey! i'm bestie",
-      "every thursday i email you one person in boston to meet",
+      "every thursday i email you an intro to someone new in boston, or a small group",
     ],
     email: ["a few quick questions first, most are one tap", "what's your email? a work or school one helps me match you"],
     firstNameFirst: ["a few quick questions first, most are one tap. what should i call you?"],

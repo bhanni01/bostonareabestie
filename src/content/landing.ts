@@ -11,7 +11,7 @@ export const hero = {
   // Not shown on the page; the OG image (src/app/opengraph-image.tsx) prints it.
   kicker: "boston area bestie",
   headline: "find your bestie in boston.",
-  pitch: "every thursday we email you one person in boston to meet. it's free.",
+  pitch: "every thursday we email you an intro to someone new in boston, sometimes a small group. it's free.",
   microcopy: "free · 18+ · friendship only",
   // The one photo (public/photos/friends-running.jpg, Artem Beliaikin on Unsplash).
   photoAlt: "two friends running hand in hand into the ocean, blurred with motion",
