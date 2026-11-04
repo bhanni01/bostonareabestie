@@ -4,14 +4,17 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { getClientIp } from "@/lib/server/client-ip";
 import { logServer } from "@/lib/server/store";
 
-// /admin uses HTTP Basic auth against the ADMIN_PASSWORD env var. The browser shows its own
+// /admin only runs on the owner's machine (`npm run dev` with the production env vars). On any
+// Vercel deployment it answers 404, so the matching tools are never online.
+//
+// It uses HTTP Basic auth against the ADMIN_PASSWORD env var. The browser shows its own
 // login box and remembers the password for the tab, so the pages need no login form, session
 // or cookie. Any username works; only the password is checked.
 //
 // Every admin response (pages, redirects, errors) goes out with adminHeaders(): no-store,
 // Vary: Authorization, noindex and Referrer-Policy: same-origin.
 
-export type AdminAuthFailure = "unconfigured" | "weak_password" | "not_production" | "unauthorized";
+export type AdminAuthFailure = "unconfigured" | "weak_password" | "not_local" | "unauthorized";
 export type AdminAuth = { ok: true } | { ok: false; reason: AdminAuthFailure };
 
 /** Shortest password we accept. `openssl rand -base64 32` gives 44 chars. */
@@ -35,9 +38,8 @@ export function basicPassword(header: string | null): string | null {
 }
 
 export function checkAdminAuth(headers: Headers): AdminAuth {
-  // Preview and development deployments on Vercel never get the admin, even if the var leaks there.
-  const vercelEnv = process.env.VERCEL_ENV;
-  if (vercelEnv && vercelEnv !== "production") return { ok: false, reason: "not_production" };
+  // Local only: no Vercel deployment (production or preview) ever serves the admin.
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return { ok: false, reason: "not_local" };
 
   const secret = process.env.ADMIN_PASSWORD?.trim();
   if (!secret) return { ok: false, reason: "unconfigured" };
@@ -69,12 +71,12 @@ export function adminText(status: number, text: string, extra?: Record<string, s
 
 /** The 401 that makes the browser show its login box. */
 export function adminChallenge(reason: AdminAuthFailure): Response {
+  // On Vercel the admin doesn't exist: a plain 404, no login box.
+  if (reason === "not_local") return adminText(404, "Not found.");
   const text =
     reason === "unauthorized"
       ? "Wrong password."
-      : reason === "not_production"
-        ? "Admin only runs on the production deployment."
-        : `Admin is off. Set ADMIN_PASSWORD (${MIN_ADMIN_PASSWORD}+ characters) in Vercel Production and redeploy.`;
+      : `Admin is off. Set ADMIN_PASSWORD (${MIN_ADMIN_PASSWORD}+ characters) in .env.local and restart npm run dev.`;
   return adminText(401, text, { "WWW-Authenticate": 'Basic realm="bestie admin", charset="UTF-8"' });
 }
 

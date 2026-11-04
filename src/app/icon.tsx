@@ -1,11 +1,11 @@
 import { ImageResponse } from "next/og";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { site } from "@/config/site";
-
-const { accentStrong: ACCENT_STRONG, paper: PAPER } = site.colors;
 
 export const size = { width: 32, height: 32 };
 export const contentType = "image/png";
 
+// White rounded tile so the mark reads on light and dark browser tabs.
 export default function Icon() {
   return new ImageResponse(
     (
@@ -16,16 +16,11 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: ACCENT_STRONG,
+          background: site.colors.paper,
           borderRadius: 8,
-          color: PAPER,
-          fontSize: 24,
-          fontWeight: 700,
-          lineHeight: 1,
-          paddingBottom: 3,
         }}
       >
-        b
+        <LogoMark size={30} />
       </div>
     ),
     { ...size },

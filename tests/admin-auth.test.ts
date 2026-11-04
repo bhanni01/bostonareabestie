@@ -65,9 +65,11 @@ describe("admin auth", () => {
     expect(await res.text()).toContain("Admin is off");
   });
 
-  it("is off on preview deployments", async () => {
-    vi.stubEnv("VERCEL_ENV", "preview");
-    expect((await GET(adminGet())).status).toBe(401);
+  it.each(["production", "preview"])("does not exist on Vercel %s deployments (404, no login box)", async (env) => {
+    vi.stubEnv("VERCEL_ENV", env);
+    const res = await GET(adminGet("/admin", { authorization: basic(PASSWORD) }));
+    expect(res.status).toBe(404);
+    expect(res.headers.get("www-authenticate")).toBeNull();
   });
 
   it("locks an IP out after too many wrong passwords, even for the right one", async () => {
