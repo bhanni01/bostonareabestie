@@ -14,19 +14,20 @@ export function Hero() {
     // z-index under the keyboard overlay, which is portaled to <body>.
     <section
       aria-labelledby="hero-heading"
-      className="flex min-h-svh flex-col lg:grid lg:min-h-[min(100svh,820px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+      className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >
       <AttributionCapture />
 
-      {/* Text on plain white, never over the photo. On desktop its left edge lines up with the header. */}
-      <div className="px-4 pt-8 pb-9 sm:px-6 sm:pt-12 lg:self-center lg:py-20 lg:pr-14 lg:pl-[max(3rem,calc((100vw-1296px)/2+3rem))]">
+      {/* Text on plain white, never over the photo. On desktop it sits centered in the left half, and
+          the hero plus the footer fill the screen at any size, from a laptop to a 27-inch monitor. */}
+      <div className="px-4 pt-8 pb-9 sm:px-6 sm:pt-12 lg:w-full lg:max-w-[40rem] lg:self-center lg:justify-self-center lg:px-12 lg:py-20 2xl:max-w-[50rem]">
         <h1
           id="hero-heading"
-          className="max-w-[13ch] text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em] text-balance text-bestie-ink sm:text-6xl lg:text-[5rem]"
+          className="max-w-[13ch] text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.02em] text-balance text-bestie-ink sm:text-6xl lg:text-[5rem] 2xl:text-[6.5rem]"
         >
           {hero.headline}
         </h1>
-        <p className="mt-3 max-w-[30rem] text-[1.0625rem] leading-snug text-pretty text-bestie-ink-soft sm:mt-5 sm:text-xl">
+        <p className="mt-3 max-w-[30rem] text-[1.0625rem] leading-snug text-pretty text-bestie-ink-soft sm:mt-5 sm:text-xl 2xl:text-2xl">
           {hero.pitch}
         </p>
         <div className="mt-6 sm:mt-8">

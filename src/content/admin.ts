@@ -26,6 +26,12 @@ export const adminPage = {
   policyButton: (fit: number) => `email the policy update (${fit} fit today)`,
   policyNone: "nobody is waiting for the policy update email.",
   policyNote: "one email per member, each with a single-use yes link. more than fit today? click again tomorrow.",
+  finishHeading: "early signups: finish your profile",
+  finishNote:
+    "people who never confirmed their email or are missing answers matching needs. each gets one email, ever, with the photo their answers pick.",
+  finishConfirm: (n: number) => `i checked these ${n} people`,
+  finishButton: (n: number) => `send ${n} finish-your-profile ${n === 1 ? "email" : "emails"}`,
+  photoNames: { walk: "walking photo", friends: "two friends photo", roadTrip: "road trip photo" },
 
   poolHeading: "this week's pool",
   pool: (n: number) => `${n} ${n === 1 ? "member is" : "members are"} ready to match.`,
@@ -111,6 +117,10 @@ export const adminPage = {
     policy_none: () => "nobody was waiting for the policy update.",
     policy_over_cap: () => "today's email cap is used up. try again tomorrow.",
     policy_failed: () => "couldn't load who needs the policy update. try again.",
+    finish_sent: (c: AdminCounts) =>
+      `finish-your-profile email sent to ${c.n} ${c.n === 1 ? "person" : "people"}.${c.f ? ` ${c.f} failed: click again to retry them.` : ""}${c.left ? ` ${c.left} not started: click again.` : ""}`,
+    finish_none: () => "nobody is waiting for the finish-your-profile email.",
+    finish_failed: () => "couldn't load the early signups. if this keeps happening, run migration 009.",
     unavailable: () => "the matching store isn't configured.",
     bad_request: () => "that form was incomplete. refresh and try again.",
   },

@@ -39,7 +39,7 @@ export function SiteFooter() {
   return (
     // One small line: legal links and the operator. Nothing else.
     <footer className="border-t border-bestie-ink/12">
-      <div className="mx-auto flex max-w-[1296px] flex-col gap-2 px-4 py-4 text-sm text-bestie-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-12">
+      <div className="flex w-full flex-col gap-2 px-4 py-4 text-sm text-bestie-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-12">
         <p>
           © <CurrentYear /> {site.legal.entity}
         </p>

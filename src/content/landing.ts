@@ -11,8 +11,8 @@ export const hero = {
   // Not shown on the page; the OG image (src/app/opengraph-image.tsx) prints it.
   kicker: "boston area bestie",
   headline: "find your bestie in boston.",
-  pitch: "one intro every thursday. who? that's the fun part. free.",
-  microcopy: "free · 18+ · friends, not dates",
+  pitch: "every thursday we email you one person in boston to meet. it's free.",
+  microcopy: "free · 18+ · friendship only",
   // The one photo (public/photos/friends-running.jpg, Artem Beliaikin on Unsplash).
   photoAlt: "two friends running hand in hand into the ocean, blurred with motion",
 } as const;
@@ -65,7 +65,7 @@ export const neighborhoods = [
 export const errorPage = {
   kicker: "oops",
   heading: "something went sideways",
-  body: "a glitch on our end, not you. try again, and if it keeps happening, come back in a few minutes.",
+  body: "something broke on our end. try again, and if it keeps happening, come back in a few minutes.",
   retryLabel: "try again",
   homeLabel: "back home",
   globalTitle: "something went wrong",
@@ -74,8 +74,8 @@ export const errorPage = {
 export const notFoundPage = {
   title: "page not found",
   badge: "404",
-  heading: "this page ghosted you",
-  body: "we promise your next bestie won't.",
+  heading: "page not found",
+  body: "the link may be old or mistyped.",
   homeLabel: "back home",
 } as const;
 
@@ -120,14 +120,14 @@ export const signupPage = {
     errors: {
       rateLimited: (seconds: number | null) =>
         seconds === null
-          ? "whoa, that's a lot of tries. take a breather and try again in a minute."
+          ? "too many tries. wait a minute, then try again."
           : seconds < 60
-            ? `whoa, that's a lot of tries. give it ${seconds} seconds, then try again.`
-            : `whoa, that's a lot of tries. give it ${Math.ceil(seconds / 60)} min, then try again.`,
+            ? `too many tries. wait ${seconds} seconds, then try again.`
+            : `too many tries. wait ${Math.ceil(seconds / 60)} min, then try again.`,
       unavailable: "we're having trouble saving right now. your answers are still here, try again in a minute.",
       server: "something broke on our end. your answers are still here, so give it another try.",
       network: "we couldn't reach the server. check your connection and try again.",
-      tooLarge: "that's a lot of words. trim your saturday answer and try again.",
+      tooLarge: "your saturday answer is too long. shorten it and try again.",
       check: "something in the form needs a look. check it and try again.",
       // 403 from the Turnstile bot check (src/lib/server/turnstile.ts).
       botCheck: "we couldn't confirm you're human. turn off blockers for this site, or try another browser, then try again.",
@@ -146,7 +146,7 @@ export const welcomePage = {
     },
     {
       title: "bestie thursday",
-      body: "intros go out by email on thursdays, to someone who'd pick you too.",
+      body: "intros go out by email on thursdays.",
     },
   ],
   resendHeading: "didn't get it?",
@@ -205,7 +205,7 @@ export const verifyPage = {
   allSetLink: "see what happens next",
   resendHeading: "send me a new link",
   errors: {
-    rateLimited: "whoa, that's a lot of taps. give it a minute, then try again.",
+    rateLimited: "too many taps. wait a minute, then try again.",
     unavailable: "we're having trouble right now. your link still works, try again in a minute.",
     server: "something broke on our end. your link still works, so give it another try.",
     network: "we couldn't reach the server. check your connection and try again.",
@@ -223,7 +223,7 @@ export const allSetPage = {
   datePending: "this thursday",
   dateLabel: (monthDay: string) => `thursday, ${monthDay}`,
   messagesLabel: "a message from bestie",
-  messages: ["email confirmed, answers saved", "now i go find your people"],
+  messages: ["email confirmed, answers saved", "i'll start looking for your match"],
   nextHeading: "what happens next",
   // `icon` picks the step's icon in src/app/all-set/page.tsx. Bodies fit one line at 375px.
   nextSteps: [

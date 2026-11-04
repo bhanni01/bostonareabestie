@@ -2,9 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { site } from "@/config/site";
-import { introEmailCopy, matchEmailFooter, shareConsentEmailCopy } from "@/content/email";
+import { finishProfileCopy, introEmailCopy, matchEmailFooter, shareConsentEmailCopy } from "@/content/email";
 import { pronounOptions } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
+import type { EmailPhoto } from "@/lib/email-photo";
 import type { Reason } from "@/lib/matching/types";
 import { escapeHtml } from "@/lib/server/email";
 import type { Contact } from "@/lib/server/matching-store";
@@ -63,18 +64,6 @@ function pronounLabel(value: string): string | null {
   return opt ? opt.label : null;
 }
 
-/** "+16175550123" -> "(617) 555-0123". Anything else is shown cleaned, as stored. */
-export function phoneLabel(phone: string): string {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone);
-  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : cleanText(phone);
-}
-
-// Only + and digits survive, and both are safe in a URI as they are. Encoding the + as %2B
-// breaks the tap-to-call link in some phone dialers.
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^+\d]/g, "")}`;
-}
-
 // Encoded, but @ and + stay as they are: some mail apps don't decode %40 or %2B in a mailto:
 // link, and plus addresses (ana+bestie@) are common.
 export function mailtoHref(email: string): string {
@@ -124,7 +113,7 @@ function personLines(c: Contact): PersonLines {
   rows.push([L.neighborhood, cleanLine(c.neighborhood)]);
   const email = checkEmail(c.email);
   if (email.ok) rows.push([L.email, email.email, mailtoHref(email.email)]);
-  if (c.phone) rows.push([L.phone, phoneLabel(c.phone), telHref(c.phone)]);
+  // No phone number: matches get first name, age, pronouns, neighborhood, email and intro question.
   const ice = icebreakerOf(c);
   if (ice) rows.push([L.icebreaker, ice]);
   return { name: cleanLine(c.firstName, 50), rows };
@@ -261,6 +250,66 @@ ${footer}
 </html>`;
 }
 
+// ---- Finish your profile (early signups) --------------------------------------------------
+
+/** The page early signups finish on. No email in the address: the chat asks for it first. */
+export function finishProfileUrl(): string {
+  return new URL("/signup", site.url).toString();
+}
+
+/** The photo for this person (src/lib/email-photo.ts), served from the live site. */
+export function finishProfilePhotoUrl(photo: EmailPhoto = "walk"): string {
+  return new URL(`/photos/${finishProfileCopy.photos[photo].file}`, site.url).toString();
+}
+
+export function finishProfileText(firstName: string, url = finishProfileUrl()): string {
+  const c = finishProfileCopy;
+  return [c.heading(cleanLine(firstName, 50)), "", ...c.body.flatMap((l) => [l, ""]), `${c.button}: ${url}`, c.time, "", c.ignore, "", c.signoff, "", ...footerLines()].join("\n");
+}
+
+/** Landing-page look: serif type, white, one pink button, and one motion-blurred photo at the bottom. Images may be off; the email still reads. */
+export function finishProfileHtml(
+  firstName: string,
+  photo: EmailPhoto = "walk",
+  url = finishProfileUrl(),
+  photoUrl = finishProfilePhotoUrl(photo),
+): string {
+  const c = finishProfileCopy;
+  const col = site.colors;
+  const href = escapeHtml(url);
+  const serif = "'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif";
+  const body = c.body
+    .map((l) => `<p style="margin:0 0 14px;font-size:17px;line-height:1.55;color:${col.inkSoft};">${escapeHtml(l)}</p>`)
+    .join("");
+  const footer = footerLines()
+    .map((l) => `<p style="margin:6px 0 0;font-size:12px;line-height:1.5;color:${col.inkSoft};">${escapeHtml(l)}</p>`)
+    .join("");
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(c.subject)}</title></head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(c.preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;">
+<tr><td align="center" style="padding:24px 16px 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<tr><td style="font-family:${serif};color:${col.ink};">
+<p style="margin:0 0 6px;font-size:15px;color:${col.inkSoft};">${escapeHtml(site.name.toLowerCase())}</p>
+<h1 style="margin:0 0 18px;font-size:30px;line-height:1.1;font-weight:600;color:${col.ink};">${escapeHtml(c.heading(cleanLine(firstName, 50)))}</h1>
+${body}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0;"><tr><td style="border-radius:6px;background:${col.accentStrong};">
+<a href="${href}" style="display:inline-block;padding:14px 26px;font-family:${serif};font-size:17px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;">${escapeHtml(c.button)}</a>
+</td></tr></table>
+<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:${col.inkSoft};">${escapeHtml(c.time)}</p>
+<p style="margin:28px 0 0;font-size:14px;line-height:1.5;color:${col.inkSoft};">${escapeHtml(c.ignore)}</p>
+<p style="margin:16px 0 0;font-size:16px;line-height:1.5;color:${col.ink};">${escapeHtml(c.signoff)}</p>
+<img src="${escapeHtml(photoUrl)}" width="520" alt="${escapeHtml(c.photos[photo].alt)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:6px;margin:24px 0 0;">
+<div style="margin:28px 0 0;padding:14px 0 0;border-top:1px solid #e6ecef;">${footer}</div>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>`;
+}
+
 // ---- Sending ------------------------------------------------------------------------------
 
 type Payload = { to: string[]; subject: string; text: string; html: string };
@@ -353,6 +402,32 @@ export async function sendIntroEmail(intro: IntroForEmail, contacts: Contact[]):
     `intro-${intro.id}`,
     "intro_email",
     { introId: intro.id, recipients: to.length },
+  );
+}
+
+/**
+ * One "finish your profile" email to one early signup, with the photo their answers pick. Key
+ * `finish-<signup id>`: a retry within 24h never sends twice (the database claim covers later).
+ */
+export async function sendFinishProfileEmail(
+  member: { id: number; email: string; firstName: string },
+  photo: EmailPhoto,
+): Promise<EmailSend> {
+  const check = checkEmail(member.email);
+  if (!check.ok) {
+    logServer("error", "finish_email_failed", { signupId: member.id, code: "bad_address" });
+    return { ok: false, code: "bad_address" };
+  }
+  return postEmail(
+    {
+      to: [check.email],
+      subject: finishProfileCopy.subject,
+      text: finishProfileText(member.firstName),
+      html: finishProfileHtml(member.firstName, photo),
+    },
+    `finish-${member.id}`,
+    "finish_email",
+    { signupId: member.id, photo },
   );
 }
 

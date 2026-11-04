@@ -13,12 +13,12 @@ export type Role = {
 };
 
 export const careersCopy = {
-  heading: "come build boston's friend-maker.",
+  heading: "work with us in boston.",
   intro:
-    "we're a small team in boston helping adults make real friends: one intro every thursday, free. it's early, so whoever joins now shapes what this becomes.",
+    "boston area bestie emails adults in boston one new person to meet each thursday, for free. we're a small team and we're hiring two people.",
   rolesHeading: "open roles",
   applyHeading: "how to apply",
-  apply: `email ${site.legal.email} with the role in the subject line. send a few lines about you, links to things you've built or grown, and why this problem matters to you. no cover letter needed.`,
+  apply: `email ${site.legal.email} with the role in the subject line. send a few lines about you, links to things you've built or grown, and why you want to work on this. no cover letter needed.`,
   applyCta: "apply by email",
   pay: "we share pay and the details of the offer on the first call.",
   equal:
@@ -34,7 +34,7 @@ export const roles: readonly Role[] = [
     location: "boston, in person",
     type: "full time",
     summary:
-      "own how boston finds us. you'll take a product people already sign up for and figure out how the next ten thousand hear about it, then build the loops that keep them coming back on thursdays.",
+      "you'll be in charge of how people in boston find us. people already sign up; your job is to bring in many more and keep them opening their thursday email.",
     sections: [
       {
         heading: "what you'll do",
@@ -42,7 +42,7 @@ export const roles: readonly Role[] = [
           "own signups end to end: channels, landing page, the signup chat and email confirmation rates.",
           "run campus and neighborhood launches across boston, cambridge and somerville: student groups, run clubs, offices, events.",
           "test fast and keep score: pick the number, ship the experiment, read the result, keep what works.",
-          "build referral and word-of-mouth loops that don't feel like spam.",
+          "set up referrals that members are happy to share.",
           "talk to members every week and turn what they say into what we build next.",
           "find partners who already gather people: coffee shops, gyms, alumni groups, employers.",
         ],
@@ -52,7 +52,7 @@ export const roles: readonly Role[] = [
         items: [
           "you've grown a consumer product, community or club from close to zero, and can show the numbers.",
           "you're comfortable with analytics and simple sql, and you like being proven wrong by data.",
-          "you write well. short, warm, lowercase-friendly copy is half this job.",
+          "you write short, warm copy. much of this job is writing.",
           "you know boston, or you want to know every corner of it.",
           "you're happy working with small budgets and doing things that don't scale.",
         ],
@@ -72,7 +72,7 @@ export const roles: readonly Role[] = [
     location: "boston, in person",
     type: "full time",
     summary:
-      "build the whole product with us: the signup flow, the matching engine, the tools that send every thursday's intros, and whatever we need next. small team, real users, your code ships the week you write it.",
+      "you'll work on the whole product with us: the signup chat, the matching code and the tools that send each thursday's intros. the team is small, so what you build usually ships the same week.",
     sections: [
       {
         heading: "what you'll do",
@@ -91,7 +91,7 @@ export const roles: readonly Role[] = [
           "you've shipped production web apps end to end, and you're happy owning a feature from idea to inbox.",
           "you're strong in typescript and sql, and you care about getting the details right.",
           "you treat people's personal data with care by default.",
-          "you'd rather talk to a member than guess what they want.",
+          "you like talking to members to find out what they want.",
           "you've been an early engineer at a startup, or you want to be one.",
         ],
       },
@@ -99,7 +99,7 @@ export const roles: readonly Role[] = [
         heading: "nice to have",
         items: [
           "experience with supabase, vercel, transactional email or recommendation systems.",
-          "a product or design eye: you notice when a page looks generic.",
+          "an eye for product and design.",
         ],
       },
     ],

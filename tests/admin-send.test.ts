@@ -235,7 +235,7 @@ describe("POST /admin/send", () => {
     expect(body.html).not.toContain("<script>");
     expect(body.html).toContain("&lt;img src=x");
     expect(body.html).toContain(`mailto:${evil[0]?.email ?? ""}`);
-    expect(body.html).toContain('href="tel:+1617555');
+    expect(body.html).not.toContain("tel:");
     expect(body.text.length).toBeLessThan(2000);
   });
 });

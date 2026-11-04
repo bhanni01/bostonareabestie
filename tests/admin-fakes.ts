@@ -69,6 +69,11 @@ export function fakeStore(
   const contacts = opts.contacts ?? [];
   const store = {
     kind: "supabase" as const,
+    loadPreviewPool: vi.fn<MatchingStore["loadPreviewPool"]>(async () => ({
+      members: opts.members ?? [],
+      incomplete: [],
+      consentedIds: (opts.members ?? []).map((m) => m.id),
+    })),
     loadPool: vi.fn<MatchingStore["loadPool"]>(async () => ({
       members: opts.members ?? contacts.map((c) => member(c.id, { firstName: c.firstName, neighborhood: c.neighborhood })),
       incomplete: [],
@@ -91,6 +96,9 @@ export function fakeStore(
     dropShareToken: vi.fn<MatchingStore["dropShareToken"]>(async () => {}),
     consumeShareToken: vi.fn<MatchingStore["consumeShareToken"]>(async () => "ok"),
     countSentToday: vi.fn<MatchingStore["countSentToday"]>(async () => 0),
+    listFinishProfile: vi.fn<MatchingStore["listFinishProfile"]>(async () => []),
+    claimFinishProfile: vi.fn<MatchingStore["claimFinishProfile"]>(async () => true),
+    releaseFinishProfile: vi.fn<MatchingStore["releaseFinishProfile"]>(async () => {}),
   };
   return store satisfies MatchingStore;
 }

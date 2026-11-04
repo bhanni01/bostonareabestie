@@ -8,10 +8,10 @@ afterEach(() => vi.unstubAllEnvs());
 const intro = { id: 5, kind: "pair" as const, percent: 87, reasons: [{ kind: "interest" as const, text: "you both run" }] };
 
 describe("intro email", () => {
-  it("has each person's name, age, pronouns, neighborhood, email, phone, icebreaker, percent, reasons and the footer", () => {
+  it("has each person's name, age, pronouns, neighborhood, email, icebreaker, percent, reasons and the footer, and never a phone number", () => {
     const people = [contact(1, { firstName: "Ana", icebreaker: "best dumplings in town?" }), contact(2, { firstName: "Bea", pronouns: "name_only" })];
     const text = mail.introText(intro, people);
-    for (const s of ["Ana", "Bea", "age: 28", "pronouns: she/her", "lives in: somerville", people[0]?.email ?? "", "(617) 555-1001", "best dumplings", "87% match", "you both run", "public place", "pause or stop intros", "hello@bostonareabestie.com", "AlmaData LLC"]) {
+    for (const s of ["Ana", "Bea", "age: 28", "pronouns: she/her", "lives in: somerville", people[0]?.email ?? "", "best dumplings", "87% match", "you both run", "public place", "pause or stop intros", "hello@bostonareabestie.com", "AlmaData LLC"]) {
       expect(text).toContain(s);
     }
     // "just use my name" means no pronouns line for Bea.
@@ -46,15 +46,15 @@ describe("intro email", () => {
     expect(mail.dailyCap()).toBe(100);
   });
 
-  it("keeps tap-to-call and mailto links readable by phones and mail apps", () => {
-    // Regression: tel:%2B1... doesn't dial in some apps, mailto:a%40b.com doesn't open in some.
-    expect(mail.telHref("+1 (617) 555-0101")).toBe("tel:+16175550101");
-    expect(mail.telHref('+1617"><script>')).toBe("tel:+1617");
+  it("keeps mailto links readable by mail apps and leaves phone numbers out", () => {
+    // Regression: mailto:a%40b.com doesn't open in some apps.
     expect(mail.mailtoHref("ana+bestie@example.com")).toBe("mailto:ana+bestie@example.com");
     expect(mail.mailtoHref('a"b?c@example.com')).toBe("mailto:a%22b%3Fc@example.com");
     const html = mail.introHtml(intro, [contact(1), contact(2)]);
     expect(html).toContain(`href="mailto:${contact(1).email}"`);
-    expect(html).toContain(`href="tel:${contact(1).phone}"`);
+    expect(html).not.toContain("tel:");
+    expect(html).not.toContain(contact(1).phone);
+    expect(mail.introText(intro, [contact(1), contact(2)])).not.toContain("555-");
   });
 
   it("puts the share token in the fragment, never the query", () => {

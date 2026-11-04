@@ -1,4 +1,5 @@
 import { adminPage as copy, isAdminResult, type AdminCounts } from "@/content/admin";
+import { emailPhotoFor } from "@/lib/email-photo";
 import { runMatching } from "@/lib/matching";
 import type { MatchRun, Member, Unmatched } from "@/lib/matching/types";
 import { adminHeaders, adminNotAllowed, guardAdmin } from "@/lib/server/admin-auth";
@@ -210,6 +211,7 @@ button.ghost{background:transparent;color:var(--warn);border:2px solid var(--war
 label{display:block;margin:8px 0}details{margin-top:10px}summary{cursor:pointer;color:var(--soft)}
 </style></head><body><main>
 <h1>${esc(copy.title)}</h1>
+<p><a href="/admin/preview">preview who would match (everyone verified, read only) →</a></p>
 ${body}
 </main></body></html>`;
 }
@@ -286,6 +288,21 @@ export async function GET(request: Request) {
     consent.push(p(copy.policyNone, "note"));
   }
   parts.push(`<section>${consent.join("")}</section>`);
+
+  // Early signups: the one-time "finish your profile" email (migration 009).
+  const early = await store.listFinishProfile().catch((err: unknown) => {
+    logServer("error", "admin_finish_list_failed", storeErrorFields(err));
+    return null;
+  });
+  if (early && early.length > 0) {
+    const rows = early
+      .map((m) => `<li><strong>${esc(m.firstName || "?")}</strong> #${m.id} · ${esc(copy.photoNames[emailPhotoFor(m)])}</li>`)
+      .join("");
+    parts.push(`<section><h2>${esc(copy.finishHeading)}</h2>${p(copy.finishNote, "note")}<ul>${rows}</ul>
+<form method="post" action="/admin/finish"><input type="hidden" name="expected" value="${early.length}">
+<label><input type="checkbox" name="confirm" value="1" required> ${esc(copy.finishConfirm(early.length))}</label>
+<button>${esc(copy.finishButton(early.length))}</button></form></section>`);
+  }
 
   if (!round) {
     parts.push(`<section><h2>${esc(copy.poolHeading)}</h2>${p(copy.pool(pool.members.length))}

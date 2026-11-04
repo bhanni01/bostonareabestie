@@ -745,3 +745,10 @@ Matching isn't built yet. When it is, filter `where email_verified_at is not nul
    One row with your answers. Vercel > Logs shows `signup_saved`.
 4. **Webhook receivers** (only if you use `SIGNUP_WEBHOOK_URL`): signup events now carry the new
    camelCase fields shown under "Webhook payload". Ignore unknown fields or add columns for them.
+
+## Migration: finish your profile (009)
+
+`docs/migrations/009_finish_profile.sql` adds `signups.finish_profile_sent_at` and recreates
+`signups_with_age` so the column shows up. Local `/admin` uses it for the one-time "finish your
+profile" email to early signups: a row is claimed (set where still null) before its email goes out,
+so nobody gets it twice. Run it any time after 008; the button reports "run migration 009" until then.

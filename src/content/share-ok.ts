@@ -6,10 +6,10 @@ import type { ShareOkStatus } from "@/lib/share-ok";
 
 export const shareOkPage = {
   title: "share my contact details",
-  kicker: "one quick yes",
+  kicker: "contact sharing",
   heading: "ready for intros?",
   intro:
-    "when we match you, your match gets your first name, age, pronouns, neighborhood, email and phone, and you get theirs. tap below to say yes.",
+    "when we match you, your match gets your first name, age, pronouns, neighborhood and email, and you get theirs. tap below if that's ok.",
   button: "yes, include me in intros",
   submitting: "saving…",
   results: {

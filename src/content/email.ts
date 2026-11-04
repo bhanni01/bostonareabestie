@@ -37,11 +37,11 @@ export const introEmailCopy = {
     pair: "meet your boston area bestie",
     group: "meet your boston area besties",
   },
-  preheader: "your intro for this week is here. say hi!",
+  preheader: "your intro for this week. reply all to say hi.",
   heading: { pair: "meet your new bestie", group: "meet your new besties" },
   intro: {
-    pair: "you two said yes to the same kind of friendship, so here you are. reply all to say hi and pick a time.",
-    group: "you all said yes to the same kind of friendship, so here you are. reply all to say hi and pick a time.",
+    pair: "we think you two will get along. reply all to say hi and pick a time to meet.",
+    group: "we think you'll all get along. reply all to say hi and pick a time to meet.",
   },
   percent: (p: number) => `${p}% match`,
   whyHeading: "why we think you'll click",
@@ -50,25 +50,48 @@ export const introEmailCopy = {
     pronouns: "pronouns",
     neighborhood: "lives in",
     email: "email",
-    phone: "phone",
     icebreaker: "ask me about",
   },
   safety: "first time meeting? pick a public place, like a cafe or a park, and tell a friend where you'll be.",
-  signoff: "have fun! boston area bestie",
+  signoff: "boston area bestie",
 } as const;
 
 export const shareConsentEmailCopy = {
-  subject: "boston area bestie intros now share your email and phone",
-  preheader: "tap once to say yes and start getting intros.",
-  heading: (firstName: string) => (firstName ? `hi ${firstName}, one quick yes` : "one quick yes"),
+  subject: "boston area bestie intros now share your email",
+  preheader: "one tap and you're in for thursday intros.",
+  heading: (firstName: string) => (firstName ? `hi ${firstName}, can we include you?` : "can we include you?"),
   body: [
-    "we're starting weekly intros by email. when we match you with someone, you'll both get one email with each other's first name, age, pronouns, neighborhood, email address and phone number, so you can plan a hang.",
-    "you signed up before we shared contact details, so we won't introduce you until you say yes.",
+    "we're starting weekly intros by email. when we match you with someone, you both get one email with each other's first name, age, pronouns, neighborhood and email address, so you can plan a time to meet.",
+    "you signed up before intros included email addresses, so we need your ok first.",
   ],
   button: "yes, include me in intros",
-  later: "not now? do nothing and we won't share anything or match you.",
+  later: "if you don't tap it, we won't share anything or match you.",
   policy: "the updated terms and privacy policy are on our site.",
   expiry: `the link works once and expires in ${SHARE_TOKEN_TTL_DAYS} days.`,
   fallback: "button not working? copy this link into your browser:",
   signoff: "boston area bestie",
+} as const;
+
+// ---- Finish your profile (early signups) ----------------------------------------------------
+// For people who signed up before email confirmation and the newer questions existed. Same look
+// as the landing page: serif type, one pink button, one motion-blurred photo at the bottom.
+export const finishProfileCopy = {
+  subject: "your first boston match is almost ready",
+  preheader: "a few new questions, then you're in for thursday.",
+  /** One photo per email, picked by who the person wants to meet (src/lib/email-photo.ts). */
+  photos: {
+    walk: { file: "bostonareabestie-walk.jpg", alt: "two people walking down a lit-up street, blurred with motion" },
+    friends: { file: "bostonareabestie-friends.jpg", alt: "two friends laughing outdoors, blurred with motion" },
+    roadTrip: { file: "bostonareabestie-road-trip.jpg", alt: "two friends on a sunny drive, blurred with motion" },
+  },
+  heading: (firstName: string) => (firstName ? `hi ${firstName}, one last step` : "one last step"),
+  body: [
+    "you signed up for boston area bestie last week. thanks for being one of the first.",
+    "since then we added a few questions we need for matching: your birthday, how you identify, and who you'd like to meet.",
+    "answer them and you're in the pool for this thursday's intros.",
+  ],
+  button: "finish my profile",
+  time: "it takes about two minutes. most answers are one tap.",
+  ignore: "if this wasn't you, or you've changed your mind, ignore this email and we won't write again.",
+  signoff: "see you thursday, boston area bestie",
 } as const;

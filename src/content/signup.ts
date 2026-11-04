@@ -5,7 +5,7 @@
 
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
-/** Matches the "who do you want to meet" values (women / men / nonbinary), so intros can be mutual. */
+/** Matches the "who do you want to meet" values (women / men / nonbinary), so both people's choices are respected. */
 export const genderOptions = [
   { value: "woman", label: "woman" },
   { value: "man", label: "man" },
@@ -36,8 +36,8 @@ export const lifeStageOptions = [
 
 /** Stored as a boolean in signups.open_to_other_stages: "yes" is true. */
 export const openToOtherStagesOptions = [
-  { value: "yes", label: "yes, i'm open to anyone" },
-  { value: "no", label: "i'd rather meet people like me" },
+  { value: "yes", label: "yes, anyone" },
+  { value: "no", label: "no, people at my stage" },
 ] as const;
 
 export const travelOptions = [
@@ -161,16 +161,16 @@ export const chatCopy = {
   lines: {
     greeting: [
       "hey! i'm bestie",
-      "every thursday i email you an intro to someone in boston who'd make a great friend",
+      "every thursday i email you one person in boston to meet",
     ],
-    email: ["a few quick q's first, mostly taps", "what's your email? work or school works best, it helps me match you"],
-    firstNameFirst: ["a few quick q's first, mostly taps. what should i call you?"],
+    email: ["a few quick questions first, most are one tap", "what's your email? a work or school one helps me match you"],
+    firstNameFirst: ["a few quick questions first, most are one tap. what should i call you?"],
     firstNameAfterEmail: ["got it. and what should i call you?"],
     birthday: (name: string) => [
       `nice to meet you, ${name}`,
       "when's your birthday? only your age shows, never the date",
     ],
-    gender: ["how do you identify? it helps us make intros mutual"],
+    gender: ["how do you identify?"],
     pronouns: ["and what pronouns should i use when i introduce you?"],
     lifeStage: {
       school: ["that's a school email. are you a student there, or do you work there?"],
@@ -184,10 +184,10 @@ export const chatCopy = {
     tenure: ["how long have you been in boston?"],
     lifeNow: (justMoved: boolean) => [
       justMoved ? "welcome to boston!" : "got it",
-      "anything new in your life lately? totally optional",
+      "anything new in your life lately? you can skip this",
     ],
-    meet: ["ok, now the fun part", "who do you want to meet?"],
-    ageRange: ["intros are always mutual, so they'll pick you too", "what ages should they be?"],
+    meet: ["who do you want to meet?"],
+    ageRange: ["and what ages?"],
     openToOtherStages: {
       student: ["would you also meet people who aren't in college?"],
       professional: ["would you also meet people who aren't working professionals, like students?"],
@@ -195,22 +195,19 @@ export const chatCopy = {
     },
     bestieTypes: ["what kind of bestie are you after? pick up to 5"],
     interests: ["and what are you into? pick at least 3"],
-    saturday: ["love that", "describe your perfect saturday"],
+    saturday: ["what does a good saturday look like for you?"],
     hangSize: ["one-on-one or a group hang?"],
     socialBattery: ["and your social battery?"],
-    availability: ["ok, logistics", "when are you usually free? pick all that work"],
-    phone: [
-      "perfect",
-      "almost done. what's your number? your matches get it with your intro",
-    ],
+    availability: ["when are you usually free? pick all that work"],
+    phone: ["almost done. what's your mobile number? we use it for account texts and never share it"],
     icebreaker: [
       "last one, and it's optional",
-      "what's one question you'd want your new bestie to ask you? i'll add it to your intro so you both skip the small talk",
+      "what's one question you'd like your match to ask you? i'll put it in your intro email",
     ],
     done: (name: string, email: string) => [
       `that's everything, ${name}!`,
       `i just emailed a link to ${email}. tap it within ${VERIFY_TTL_MINUTES} minutes to confirm it's you`,
-      "then you're in. your first intro lands on a thursday",
+      "after that, your first intro comes on a thursday",
     ],
   },
 
@@ -274,7 +271,7 @@ export const chatCopy = {
     middle: ", including binding arbitration, and our",
     privacy: "privacy policy",
     // Shown above the assent line: what an intro email shares (terms 4, privacy 3).
-    sharing: "your matches will see your first name, age, pronouns, neighborhood, email, phone and intro question.",
+    sharing: "your matches will see your first name, age, pronouns, neighborhood, email and intro question.",
   },
 
   done: { cta: "see what happens next" },

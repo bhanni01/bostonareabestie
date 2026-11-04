@@ -286,7 +286,7 @@ describe("the whole flow on the dev memory store", () => {
     const after = await html();
     expect(after).toContain(`last round #${draft.id}, sent`);
     expect(after).toContain(`${n} ${n === 1 ? "intro" : "intros"} sent.`);
-    expect(after).not.toContain("i checked");
+    expect(after).not.toContain(`action="/admin/send"`);
     expect(after.match(/<span class="tag">sent<\/span>/g)?.length).toBe(n);
   });
 });

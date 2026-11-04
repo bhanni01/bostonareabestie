@@ -47,6 +47,9 @@ export interface MatchingStore {
   /** Verified and unpaused members, split into the pool, incomplete profiles and a count of
    * those who haven't agreed to share contact details yet. The three don't overlap. */
   loadPool(): Promise<{ members: Member[]; incomplete: IncompleteMember[]; notConsented: number }>;
+  /** For the owner's read-only preview: every verified, unpaused member with a complete profile,
+      opted in or not, plus which of them have opted in. Never used to make or send a round. */
+  loadPreviewPool(): Promise<{ members: Member[]; incomplete: IncompleteMember[]; consentedIds: number[] }>;
   loadPastPairs(): Promise<Array<[number, number]>>;
   /** floor and p95 of the first round that sent anything, or null before the first send. */
   loadFrozenConstants(): Promise<PercentConstants | null>;
@@ -77,7 +80,23 @@ export interface MatchingStore {
   consumeShareToken(tokenHash: string): Promise<ShareTokenStatus>;
   /** Intro recipients plus policy emails today (America/New_York). */
   countSentToday(): Promise<number>;
+  // "finish your profile" (migration 009): early signups who never confirmed their email or are
+  // missing answers matching needs, and haven't been sent this email yet. Paused people are left out.
+  listFinishProfile(): Promise<FinishProfileMember[]>;
+  /** Marks the email as sent; true only for the call that set it (so it never goes out twice). */
+  claimFinishProfile(signupId: number): Promise<boolean>;
+  /** Undoes a claim whose email surely never went out, so the next click tries again. */
+  releaseFinishProfile(signupId: number): Promise<void>;
 }
+
+export type FinishProfileMember = {
+  id: number;
+  email: string;
+  firstName: string;
+  age: number | null;
+  gender: string | null;
+  meet: string | null;
+};
 
 /** 008 hasn't been run. The message is safe to show on /admin. */
 export class MatchingSchemaMissingError extends Error {
@@ -263,6 +282,24 @@ function parseReasons(v: unknown): Reason[] {
     if (kind && typeof r.text === "string") out.push({ kind, text: r.text });
   }
   return out;
+}
+
+/** The preview pool: like splitPool, but keeps members who haven't opted in yet. */
+function splitPreviewPool(rows: Row[]): { members: Member[]; incomplete: IncompleteMember[]; consentedIds: number[] } {
+  const members: Member[] = [];
+  const incomplete: IncompleteMember[] = [];
+  const consentedIds: number[] = [];
+  for (const row of rows) {
+    const parsed = parseMemberRow(row);
+    if (!parsed) continue;
+    if (!parsed.ok) {
+      incomplete.push(parsed.incomplete);
+      continue;
+    }
+    members.push(parsed.member);
+    if (row.contact_share_ok_at !== null && row.contact_share_ok_at !== undefined) consentedIds.push(parsed.member.id);
+  }
+  return { members, incomplete, consentedIds };
 }
 
 /** Splits rows from the pool query (verified, unpaused) the way the contract says. */
@@ -461,6 +498,13 @@ export function createSupabaseMatchingStore(baseUrl: string, serviceKey: string)
       return splitPool(rows);
     },
 
+    async loadPreviewPool() {
+      const rows = await getAll(
+        `signups_with_age?select=${MEMBER_COLUMNS.join(",")},contact_share_ok_at&${eligible}&order=id.asc`,
+      );
+      return splitPreviewPool(rows);
+    },
+
     async loadPastPairs() {
       const rows = await getAll("match_pairs?select=signup_a,signup_b&order=signup_a.asc,signup_b.asc");
       return rows.flatMap((r): Array<[number, number]> => {
@@ -586,7 +630,49 @@ export function createSupabaseMatchingStore(baseUrl: string, serviceKey: string)
       if (n === null) throw new StoreWriteError("supabase", 200, "unexpected_result");
       return n;
     },
+
+    async listFinishProfile() {
+      const rows = await getAll(
+        "signups_with_age?select=id,email,first_name,age,gender,meet" +
+          "&matching_paused=is.false&finish_profile_sent_at=is.null" +
+          "&or=(email_verified_at.is.null,gender.is.null,birth_date.is.null,life_stage.is.null)&order=id.asc",
+      );
+      return rows.flatMap(finishProfileRow);
+    },
+
+    async claimFinishProfile(signupId) {
+      // Not retried: a lost response would look like "someone else claimed it", which is safe.
+      const body = await call(
+        `signups?id=eq.${Math.floor(signupId)}&finish_profile_sent_at=is.null`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ finish_profile_sent_at: new Date().toISOString() }),
+        },
+        false,
+      );
+      return Array.isArray(body) && body.length === 1;
+    },
+
+    async releaseFinishProfile(signupId) {
+      await call(
+        `signups?id=eq.${Math.floor(signupId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ finish_profile_sent_at: null }),
+        },
+        true,
+      );
+    },
   };
+}
+
+function finishProfileRow(r: Row): FinishProfileMember[] {
+  const id = int(r.id);
+  const email = text(r.email);
+  if (id === null || !email) return [];
+  return [{ id, email, firstName: text(r.first_name) ?? "", age: int(r.age), gender: text(r.gender), meet: text(r.meet) }];
 }
 
 // ---- Development store ------------------------------------------------------
@@ -763,6 +849,10 @@ export function createMemoryMatchingStore(
 
     async loadPool() {
       return splitPool([...signups.values()].filter(eligible).sort((a, b) => a.id - b.id));
+    },
+
+    async loadPreviewPool() {
+      return splitPreviewPool([...signups.values()].filter(eligible).sort((a, b) => a.id - b.id));
     },
 
     async loadPastPairs() {
@@ -951,6 +1041,30 @@ export function createMemoryMatchingStore(
         if (last && bostonDay(last) === today) n += present(i.memberIds).length;
       }
       return n + tokens.filter((t) => bostonDay(t.createdAt) === today).length;
+    },
+
+    async listFinishProfile() {
+      return [...signups.values()]
+        .filter(
+          (s) =>
+            !s.matching_paused &&
+            !s.finish_profile_sent_at &&
+            (s.email_verified_at === null || !s.gender || !s.birth_date || !s.life_stage),
+        )
+        .sort((a, b) => a.id - b.id)
+        .flatMap((s) => finishProfileRow(s));
+    },
+
+    async claimFinishProfile(signupId) {
+      const s = signups.get(signupId);
+      if (!s || s.finish_profile_sent_at) return false;
+      s.finish_profile_sent_at = iso();
+      return true;
+    },
+
+    async releaseFinishProfile(signupId) {
+      const s = signups.get(signupId);
+      if (s) s.finish_profile_sent_at = null;
     },
   };
 }

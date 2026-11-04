@@ -276,7 +276,7 @@ describe("answerSummary", () => {
     ["lifeNow", "new job"],
     ["lifeStage", "working professional"],
     ["meet", "everyone"],
-    ["openToOtherStages", "yes, i'm open to anyone"],
+    ["openToOtherStages", "yes, anyone"],
     ["ageRange", "24 to 34"],
     ["interests", "red sox, live music and pickleball"],
     ["availability", "weekday evenings and weekend mornings"],
