@@ -8,8 +8,8 @@ vi.mock("@/lib/server/matching-store", async (importOriginal) => ({
 }));
 
 const { getMatchingStore } = await import("@/lib/server/matching-store");
-const { GET } = await import("@/app/admin/route");
-const intro = await import("@/app/admin/intro/route");
+const { GET } = await import("@/app/admin/route.local");
+const intro = await import("@/app/admin/intro/route.local");
 const { resetAdminFailures, ADMIN_MAX_FAILURES } = await import("@/lib/server/admin-auth");
 
 let logs: ReturnType<typeof captureLogs>;

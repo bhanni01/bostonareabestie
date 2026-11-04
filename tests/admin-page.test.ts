@@ -9,11 +9,11 @@ vi.mock("@/lib/server/matching-store", async (importOriginal) => ({
 
 const storeModule = await import("@/lib/server/matching-store");
 const { getMatchingStore, createMemoryMatchingStore, MatchingStateError, MatchingSchemaMissingError } = storeModule;
-const { GET } = await import("@/app/admin/route");
-const roundRoute = await import("@/app/admin/round/route");
-const introRoute = await import("@/app/admin/intro/route");
-const sendRoute = await import("@/app/admin/send/route");
-const policyRoute = await import("@/app/admin/policy/route");
+const { GET } = await import("@/app/admin/route.local");
+const roundRoute = await import("@/app/admin/round/route.local");
+const introRoute = await import("@/app/admin/intro/route.local");
+const sendRoute = await import("@/app/admin/send/route.local");
+const policyRoute = await import("@/app/admin/policy/route.local");
 const { resetAdminFailures } = await import("@/lib/server/admin-auth");
 const robots = (await import("@/app/robots")).default;
 

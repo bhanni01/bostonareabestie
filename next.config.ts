@@ -42,7 +42,15 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
+// /admin's route files end in .local.ts. Only local builds know that extension, so on Vercel the
+// admin routes are never compiled or deployed: /admin is a plain 404 there. (admin-auth.ts also
+// refuses on Vercel, as a second lock.)
+const pageExtensions = process.env.VERCEL
+  ? ["tsx", "ts", "jsx", "js"]
+  : ["local.ts", "tsx", "ts", "jsx", "js"];
+
 const nextConfig: NextConfig = {
+  pageExtensions,
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

@@ -8,7 +8,7 @@ vi.mock("@/lib/server/matching-store", async (importOriginal) => ({
 }));
 
 const { getMatchingStore } = await import("@/lib/server/matching-store");
-const send = await import("@/app/admin/send/route");
+const send = await import("@/app/admin/send/route.local");
 const { resetAdminFailures } = await import("@/lib/server/admin-auth");
 
 const KEY = "re_secret_key_never_logged";
