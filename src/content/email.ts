@@ -129,3 +129,47 @@ export const matchFoundCopy = {
   signoff: "boston area bestie",
   photos: finishProfileCopy.photos,
 } as const;
+
+// ---- No match this week ---------------------------------------------------------------------
+// For members the week's round left out. Same layout as the finish-your-profile email. Two
+// versions: a complete profile gets the referral ask, an unfinished one gets the finish link.
+/** The link friends get, tagged so signups from it show up as referrals. */
+export const noMatchShareUrl = `${site.url}/?utm_source=referral&utm_medium=email&utm_campaign=no_match`;
+
+/** A ready-to-send "tell a friend" email, opened in their own mail app. */
+export const noMatchShareHref =
+  "mailto:?subject=" +
+  encodeURIComponent("this boston friend-matching thing") +
+  "&body=" +
+  encodeURIComponent(`i signed up for this. you answer a few questions and they email you someone in boston to be friends with. free.\n\n${noMatchShareUrl}`);
+
+export const noMatchCopy = {
+  subject: "no match for you this week",
+  preheader: "you're still in for next thursday.",
+  heading: (firstName: string) => (firstName ? `hi ${firstName}, no match this week` : "no match this week"),
+  body: [
+    "we went through everyone who signed up and couldn't find someone who fits what you asked for. we'd rather wait than send you a so-so intro.",
+    "you're still in, and we'll look again next thursday.",
+    "the thing that helps most is more people. if you know someone in boston who'd want a new friend, send them our way.",
+  ],
+  button: "tell a friend",
+  time: `or share this link: ${site.domain}`,
+  ignore: `a wider age range or a few more interests gives us more to work with. reply with any changes and we'll update your profile.`,
+  signoff: "boston area bestie",
+  photos: finishProfileCopy.photos,
+} as const;
+
+export const noMatchFinishCopy = {
+  subject: "we couldn't match you this week",
+  preheader: "a few answers are missing. two minutes and you're in.",
+  heading: (firstName: string) => (firstName ? `hi ${firstName}, we need a bit more` : "we need a bit more"),
+  body: [
+    "we couldn't match you this week. your profile is missing a few answers we need: your birthday, how you identify and who you'd like to meet.",
+    "finish it and you're in for next thursday's intros.",
+  ],
+  button: "finish my profile",
+  time: "it takes about two minutes. most answers are one tap.",
+  ignore: `know someone in boston who'd want a new friend? send them ${site.domain}. more people means better matches for you.`,
+  signoff: "boston area bestie",
+  photos: finishProfileCopy.photos,
+} as const;

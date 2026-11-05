@@ -8,6 +8,10 @@ import {
   introEmailCopy,
   matchEmailFooter,
   matchFoundCopy,
+  noMatchCopy,
+  noMatchFinishCopy,
+  noMatchShareHref,
+  noMatchShareUrl,
   shareConsentEmailCopy,
 } from "@/content/email";
 import { pronounOptions } from "@/content/signup";
@@ -270,7 +274,12 @@ export function finishProfilePhotoUrl(photo: EmailPhoto = "walk"): string {
 }
 
 /** The two "come back and finish" emails share one layout; only the words differ. */
-type NudgeCopy = typeof finishProfileCopy | typeof finishSignupCopy | typeof matchFoundCopy;
+type NudgeCopy =
+  | typeof finishProfileCopy
+  | typeof finishSignupCopy
+  | typeof matchFoundCopy
+  | typeof noMatchCopy
+  | typeof noMatchFinishCopy;
 
 export function finishProfileText(firstName: string, url = finishProfileUrl(), c: NudgeCopy = finishProfileCopy): string {
   const footer = c === finishSignupCopy ? footerLines().slice(1) : footerLines();
@@ -516,6 +525,41 @@ export async function sendMatchFoundEmail(
     `matchfound-${roundId}-${member.id}`,
     "matchfound_email",
     { signupId: member.id, roundId, photo },
+  );
+}
+
+/**
+ * "No match this week" to a member the round left out. `complete` picks the version: a full
+ * profile gets the "tell a friend" button, an unfinished one the finish link. Replies go to a
+ * person (profile changes). Key `nomatch-<round>-<signup>`: one per member per round.
+ */
+export async function sendNoMatchEmail(
+  member: { id: number; email: string; firstName: string },
+  roundId: number,
+  complete: boolean,
+  photo: EmailPhoto,
+  scheduledAt?: string,
+): Promise<EmailSend> {
+  const check = checkEmail(member.email);
+  if (!check.ok) {
+    logServer("error", "nomatch_email_failed", { signupId: member.id, code: "bad_address" });
+    return { ok: false, code: "bad_address" };
+  }
+  const c = complete ? noMatchCopy : noMatchFinishCopy;
+  const url = complete ? noMatchShareHref : finishProfileUrl();
+  return postEmail(
+    {
+      to: [check.email],
+      subject: c.subject,
+      // Plain text can't open a mail app, so it carries the link itself.
+      text: finishProfileText(member.firstName, complete ? noMatchShareUrl : url, c),
+      html: finishProfileHtml(member.firstName, photo, url, finishProfilePhotoUrl(photo), c),
+      reply_to: site.legal.email,
+      ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
+    },
+    `nomatch-${roundId}-${member.id}`,
+    "nomatch_email",
+    { signupId: member.id, roundId, complete, photo },
   );
 }
 
