@@ -37,7 +37,11 @@ export const site = {
     governingState: "Massachusetts",
     venue: "Suffolk County, Massachusetts",
     effectiveDate: "November 3, 2026",
+    /** The same date as YYYY-MM-DD, for the sitemap's lastmod. */
+    effectiveDateIso: "2026-11-03",
   },
+  /** When the home and careers pages last changed, YYYY-MM-DD, for the sitemap's lastmod. */
+  contentUpdated: "2026-11-05",
   // Sender for transactional email (src/lib/server/email.ts). The domain must be verified in
   // Resend. Replies go to the human inbox, not the no-reply sender.
   email: {

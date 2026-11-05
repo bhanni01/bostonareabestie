@@ -19,6 +19,10 @@ export const metadata: Metadata = {
   },
   // No title/description here: X falls back to og:title / og:description, which pages set.
   twitter: { card: "summary_large_image" },
+  // Google Search Console's HTML-tag check. Read at build time; left out when unset.
+  ...(process.env.GOOGLE_SITE_VERIFICATION?.trim()
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } }
+    : {}),
 };
 
 export const viewport: Viewport = {
