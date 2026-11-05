@@ -27,6 +27,7 @@ export const site = {
   links: {
     careers: process.env.NEXT_PUBLIC_CAREERS_URL || "/careers",
     faq: "/faq",
+    about: "/about",
     terms: process.env.NEXT_PUBLIC_TERMS_URL || "/legal/terms",
     privacy: process.env.NEXT_PUBLIC_PRIVACY_URL || "/legal/privacy",
     cookies: process.env.NEXT_PUBLIC_COOKIES_URL || "/legal/cookies",
