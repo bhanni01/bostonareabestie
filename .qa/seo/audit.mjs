@@ -52,6 +52,10 @@ function analyze(html) {
     canonical: canon ? attr(canon, "href") : null,
     robotsMeta: metaContent(html, "name", "robots"),
     ogTitle: metaContent(html, "property", "og:title"),
+    ogDescription: metaContent(html, "property", "og:description"),
+    ogUrl: metaContent(html, "property", "og:url"),
+    ogImage: metaContent(html, "property", "og:image"),
+    twitterCard: metaContent(html, "name", "twitter:card"),
     h1: (html.match(/<h1\b/gi) ?? []).length,
     imgsNoAlt: imgs.filter((t) => attr(t, "alt") === null).map((t) => attr(t, "src")),
     imgs: imgs.length,
@@ -86,6 +90,16 @@ while (queue.length) {
 }
 
 const problems = [];
+// A missing page must answer a real 404 with noindex, wherever it is.
+for (const p of ["/no-such-page", "/careers/no-such-role", "/legal/no-such-doc"]) {
+  let res = await fetch(BASE + p, { redirect: "manual" });
+  let html = await res.text();
+  // Local `next start` renders an unknown slug's first hit on demand and answers 200 (with noindex);
+  // later hits and Vercel answer 404. Ask twice.
+  if (res.status === 200) { res = await fetch(BASE + p, { redirect: "manual" }); html = await res.text(); }
+  if (res.status !== 404) problems.push(`${p}: missing page answers ${res.status}, not 404`);
+  if (!/noindex/i.test(metaContent(html, "name", "robots") ?? "")) problems.push(`${p}: 404 page has no noindex`);
+}
 const titles = new Map();
 const descs = new Map();
 for (const [p, r] of seen) {
@@ -102,6 +116,11 @@ for (const [p, r] of seen) {
   else if (new URL(r.canonical, BASE).pathname.replace(/\/$/, "") !== p.replace(/\/$/, "")) problems.push(`${p}: canonical points elsewhere (${r.canonical})`);
   else if (!r.canonical.startsWith("https://bostonareabestie.com")) problems.push(`${p}: canonical not absolute on the live domain (${r.canonical})`);
   if (!r.ogTitle) problems.push(`${p}: no og:title`);
+  if (!r.ogDescription) problems.push(`${p}: no og:description`);
+  if (!r.ogUrl) problems.push(`${p}: no og:url`);
+  else if (new URL(r.ogUrl, BASE).pathname.replace(/\/$/, "") !== p.replace(/\/$/, "")) problems.push(`${p}: og:url points elsewhere (${r.ogUrl})`);
+  if (!r.ogImage) problems.push(`${p}: no og:image`);
+  if (!r.twitterCard) problems.push(`${p}: no twitter:card`);
   if (r.h1 !== 1) problems.push(`${p}: ${r.h1} <h1>`);
   for (const src of r.imgsNoAlt) problems.push(`${p}: img without alt (${src})`);
   for (const t of r.ld) if (t === "BROKEN") problems.push(`${p}: JSON-LD does not parse`);

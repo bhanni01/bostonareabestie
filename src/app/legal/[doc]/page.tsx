@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { site } from "@/config/site";
+import { pageMetadata } from "@/lib/seo";
 import { legalDocs, type LegalBlock, type LegalSlug } from "@/content/legal";
 
 const isDocSlug = (value: string): value is LegalSlug => Object.hasOwn(legalDocs, value);
@@ -28,18 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { doc } = await params;
   if (!isDocSlug(doc)) return {};
   const { title, summary } = legalDocs[doc];
-  return {
-    title: `${title} | ${site.name}`,
-    description: summary,
-    alternates: { canonical: `/legal/${doc}` },
-    openGraph: {
-      type: "article",
-      url: `/legal/${doc}`,
-      siteName: site.name,
-      title: `${title} | ${site.name}`,
-      description: summary,
-    },
-  };
+  return pageMetadata({ title: `${title} | ${site.name}`, description: summary, path: `/legal/${doc}`, type: "article" });
 }
 
 // Blocking on purpose: unknown slugs must answer with a real 404 status, which needs

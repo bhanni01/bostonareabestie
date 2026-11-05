@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { site } from "@/config/site";
+import { pageMetadata } from "@/lib/seo";
 import { careersCopy, roles } from "@/content/careers";
 import { sourceSerif } from "../../fonts";
 
@@ -19,12 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const role = findRole((await params).role);
   if (!role) return {};
   const title = `${role.title} | careers | ${site.name}`;
-  return {
-    title,
-    description: role.summary,
-    alternates: { canonical: `/careers/${role.slug}` },
-    openGraph: { type: "article", url: `/careers/${role.slug}`, siteName: site.name, title, description: role.summary },
-  };
+  return pageMetadata({ title, description: role.summary, path: `/careers/${role.slug}`, type: "article" });
 }
 
 // Same as /legal/[doc]: unknown roles need a real 404 before any HTML streams. Known roles are

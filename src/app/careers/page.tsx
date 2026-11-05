@@ -3,21 +3,15 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { site } from "@/config/site";
+import { pageMetadata } from "@/lib/seo";
 import { careersCopy, roles } from "@/content/careers";
 import { sourceSerif } from "../fonts";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: `careers | ${site.name}`,
   description: `Open roles at ${site.name} in Boston: growth and member of technical staff.`,
-  alternates: { canonical: "/careers" },
-  openGraph: {
-    type: "website",
-    url: "/careers",
-    siteName: site.name,
-    title: `careers | ${site.name}`,
-    description: `Open roles at ${site.name} in Boston: growth and member of technical staff.`,
-  },
-};
+  path: "/careers",
+});
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bestie-accent-strong";
 
