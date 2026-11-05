@@ -32,6 +32,18 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * The logo (two dots and a smile, from the apple icon) beside the brand name, for the top of
+ * every email. A PNG on the live site, since Gmail drops SVG. With images off, the name still reads.
+ */
+export function emailBrandHeader(color: string, fontSize = 14, gap = "0 0 8px"): string {
+  const logo = new URL("/email/logo.png", site.url).toString();
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:${gap};"><tr>
+<td style="vertical-align:middle;padding:0 8px 0 0;"><img src="${escapeHtml(logo)}" width="36" height="36" alt="" style="display:block;border:0;width:36px;height:36px;"></td>
+<td style="vertical-align:middle;font-size:${fontSize}px;color:${color};">${escapeHtml(site.name.toLowerCase())}</td>
+</tr></table>`;
+}
+
 export function verificationText(url: string): string {
   return [
     copy.heading,

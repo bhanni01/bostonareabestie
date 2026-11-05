@@ -14,7 +14,7 @@ import { pronounOptions } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
 import type { EmailPhoto } from "@/lib/email-photo";
 import type { Reason } from "@/lib/matching/types";
-import { escapeHtml } from "@/lib/server/email";
+import { emailBrandHeader, escapeHtml } from "@/lib/server/email";
 import type { Contact } from "@/lib/server/matching-store";
 import { logServer } from "@/lib/server/store";
 import { cleanText, truncate } from "@/lib/text";
@@ -186,7 +186,7 @@ export function introHtml(intro: IntroForEmail, contacts: Contact[]): string {
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${col.paper};border-radius:24px;">
 <tr><td style="padding:32px 28px;font-family:${font};color:${col.ink};">
-<p style="margin:0 0 8px;font-size:14px;color:${col.accentStrong};">${escapeHtml(site.name.toLowerCase())}</p>
+${emailBrandHeader(col.accentStrong)}
 <h1 style="margin:0 0 12px;font-size:28px;line-height:1.1;color:${col.ink};">${escapeHtml(c.heading[intro.kind])}</h1>
 <p style="margin:0;font-size:16px;line-height:1.5;color:${col.inkSoft};">${escapeHtml(c.intro[intro.kind])}</p>
 ${people}
@@ -241,7 +241,7 @@ export function shareConsentHtml(firstName: string, url: string): string {
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:${col.paper};border-radius:24px;">
 <tr><td style="padding:32px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:${col.ink};">
-<p style="margin:0 0 8px;font-size:14px;color:${col.accentStrong};">${escapeHtml(site.name.toLowerCase())}</p>
+${emailBrandHeader(col.accentStrong)}
 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.15;color:${col.ink};">${escapeHtml(c.heading(cleanLine(firstName, 50)))}</h1>
 ${body}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:${col.ink};">
@@ -305,7 +305,7 @@ export function finishProfileHtml(
 <tr><td align="center" style="padding:24px 16px 32px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 <tr><td style="font-family:${serif};color:${col.ink};">
-<p style="margin:0 0 6px;font-size:15px;color:${col.inkSoft};">${escapeHtml(site.name.toLowerCase())}</p>
+${emailBrandHeader(col.inkSoft, 15, "0 0 10px")}
 <h1 style="margin:0 0 18px;font-size:30px;line-height:1.1;font-weight:600;color:${col.ink};">${escapeHtml(c.heading(cleanLine(firstName, 50)))}</h1>
 ${body}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0;"><tr><td style="border-radius:6px;background:${col.accentStrong};">
