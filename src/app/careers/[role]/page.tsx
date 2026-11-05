@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { site } from "@/config/site";
 import { pageMetadata } from "@/lib/seo";
 import { careersCopy, roles } from "@/content/careers";
+import { breadcrumbCopy } from "@/content/landing";
 import { sourceSerif } from "../../fonts";
 
 type Props = { params: Promise<{ role: string }> };
@@ -37,9 +38,13 @@ export default async function RolePage({ params }: Props) {
     <div className={`${sourceSerif.className} flex min-h-dvh flex-col bg-bestie-paper`}>
       <SiteHeader />
       <main id="main" className="mx-auto w-full max-w-[46rem] flex-1 px-4 py-12 sm:px-6 sm:py-16">
-        <Link href="/careers" className={`rounded-sm text-bestie-ink-soft underline-offset-4 hover:text-bestie-ink hover:underline ${focusRing}`}>
-          ← {careersCopy.allRoles}
-        </Link>
+        <Breadcrumbs
+          crumbs={[
+            { name: breadcrumbCopy.home, path: "/" },
+            { name: careersCopy.breadcrumb, path: "/careers" },
+            { name: role.title, path: `/careers/${role.slug}` },
+          ]}
+        />
         <h1 className="mt-6 text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.02em] text-balance text-bestie-ink sm:text-5xl">
           {role.title}
         </h1>

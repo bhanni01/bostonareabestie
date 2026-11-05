@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/landing/hero";
 import { SiteFooter } from "@/components/landing/site-footer";
+import { JsonLd } from "@/components/seo/json-ld";
 import { site } from "@/config/site";
+import { organizationLd, websiteLd } from "@/lib/seo";
 import { sourceSerif } from "./fonts";
 
 export const metadata: Metadata = {
@@ -24,6 +26,8 @@ export default function Home() {
         <Hero />
       </main>
       <SiteFooter />
+      <JsonLd data={organizationLd()} />
+      <JsonLd data={websiteLd()} />
     </div>
   );
 }

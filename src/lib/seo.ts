@@ -52,3 +52,69 @@ export function pageMetadata(p: {
     twitter: { card: "summary_large_image", title: p.title, description, images: [shareImage] },
   };
 }
+
+// ---- Structured data (JSON-LD) ------------------------------------------------------------------
+// Only what the pages say. No ratings, reviews or counts.
+
+const abs = (path: string) => new URL(path, site.url).toString();
+
+export type Crumb = { name: string; path: string };
+
+/** Who runs the site: the home page's Organization block. */
+export function organizationLd() {
+  const a = site.legal.address;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": abs("/#organization"),
+    name: site.name,
+    url: abs("/"),
+    logo: abs("/email/logo.png"),
+    email: site.legal.email,
+    description: site.description,
+    areaServed: { "@type": "City", name: "Boston" },
+    parentOrganization: {
+      "@type": "Organization",
+      name: site.legal.entity,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: a.street,
+        addressLocality: a.city,
+        addressRegion: a.region,
+        postalCode: a.postalCode,
+        addressCountry: a.country,
+      },
+    },
+  };
+}
+
+export function websiteLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": abs("/#website"),
+    name: site.name,
+    url: abs("/"),
+    inLanguage: "en-US",
+    publisher: { "@id": abs("/#organization") },
+  };
+}
+
+/** Matches the visible breadcrumb trail. The last crumb is the current page. */
+export function breadcrumbLd(crumbs: readonly Crumb[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      item: abs(c.path),
+    })),
+  };
+}
+
+/** JSON for a <script type="application/ld+json">, with `<` escaped so text can't close the tag. */
+export function jsonLdString(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}

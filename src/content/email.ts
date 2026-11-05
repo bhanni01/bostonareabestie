@@ -26,7 +26,7 @@ export const matchEmailFooter = {
   pause: `pause or stop intros: reply to this email or email ${helloEmail}`,
   company: site.legal.entity,
   /** AlmaData LLC's mailing address (Arizona filing). US anti-spam law wants one in these emails. */
-  postalAddress: "4539 N 22nd St, STE N, Phoenix, AZ 85016",
+  postalAddress: `${site.legal.address.street}, ${site.legal.address.city}, ${site.legal.address.region} ${site.legal.address.postalCode}`,
 } as const;
 
 export const introEmailCopy = {

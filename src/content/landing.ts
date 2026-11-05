@@ -234,3 +234,6 @@ export const allSetPage = {
   homeLabel: "back home",
   homeAria: "back to home",
 } as const;
+
+/** The first crumb of the breadcrumb trail on every page below the home page. */
+export const breadcrumbCopy = { home: "home" } as const;

@@ -33,6 +33,14 @@ export const site = {
   // The party users contract with in the terms. Used by every legal page.
   legal: {
     entity: "AlmaData LLC",
+    /** AlmaData LLC's mailing address (Arizona filing): email footers and the Organization schema. */
+    address: {
+      street: "4539 N 22nd St, STE N",
+      city: "Phoenix",
+      region: "AZ",
+      postalCode: "85016",
+      country: "US",
+    },
     email: "hello@bostonareabestie.com",
     governingState: "Massachusetts",
     venue: "Suffolk County, Massachusetts",

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { site } from "@/config/site";
 import { pageMetadata } from "@/lib/seo";
 import { legalDocs, type LegalBlock, type LegalSlug } from "@/content/legal";
+import { breadcrumbCopy } from "@/content/landing";
 
 const isDocSlug = (value: string): value is LegalSlug => Object.hasOwn(legalDocs, value);
 
@@ -74,6 +76,13 @@ export default async function LegalPage({ params }: Props) {
         className="mx-auto mt-10 max-w-3xl rounded-3xl bg-bestie-paper px-5 py-10 shadow-sm sm:px-10 sm:py-14"
       >
         <article>
+          <Breadcrumbs
+            className="mb-6"
+            crumbs={[
+              { name: breadcrumbCopy.home, path: "/" },
+              { name: title, path: `/legal/${doc}` },
+            ]}
+          />
           <h1 className="font-display text-4xl font-semibold tracking-tight text-bestie-ink lowercase sm:text-5xl">
             {title}
           </h1>

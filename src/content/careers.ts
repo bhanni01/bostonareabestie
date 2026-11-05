@@ -24,7 +24,7 @@ export const careersCopy = {
   equal:
     "we hire people of every background, identity and age, and we don't discriminate on any basis the law protects. if you need an accommodation to apply or interview, tell us in your email.",
   homeLabel: "back home",
-  allRoles: "all open roles",
+  breadcrumb: "careers",
 } as const;
 
 export const roles: readonly Role[] = [
