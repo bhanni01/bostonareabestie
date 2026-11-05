@@ -2,7 +2,14 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { site } from "@/config/site";
-import { finishProfileCopy, finishSignupCopy, introEmailCopy, matchEmailFooter, shareConsentEmailCopy } from "@/content/email";
+import {
+  finishProfileCopy,
+  finishSignupCopy,
+  introEmailCopy,
+  matchEmailFooter,
+  matchFoundCopy,
+  shareConsentEmailCopy,
+} from "@/content/email";
 import { pronounOptions } from "@/content/signup";
 import { checkEmail } from "@/lib/email";
 import type { EmailPhoto } from "@/lib/email-photo";
@@ -263,7 +270,7 @@ export function finishProfilePhotoUrl(photo: EmailPhoto = "walk"): string {
 }
 
 /** The two "come back and finish" emails share one layout; only the words differ. */
-type NudgeCopy = typeof finishProfileCopy | typeof finishSignupCopy;
+type NudgeCopy = typeof finishProfileCopy | typeof finishSignupCopy | typeof matchFoundCopy;
 
 export function finishProfileText(firstName: string, url = finishProfileUrl(), c: NudgeCopy = finishProfileCopy): string {
   const footer = c === finishSignupCopy ? footerLines().slice(1) : footerLines();
@@ -317,7 +324,15 @@ ${body}
 
 // ---- Sending ------------------------------------------------------------------------------
 
-type Payload = { to: string[]; subject: string; text: string; html: string; reply_to?: string };
+type Payload = {
+  to: string[];
+  subject: string;
+  text: string;
+  html: string;
+  reply_to?: string;
+  /** ISO 8601 with offset: Resend holds the email until then. */
+  scheduled_at?: string;
+};
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -394,8 +409,14 @@ async function postEmail(
 /**
  * Sends one intro: every member in `to`, so reply-all reaches everyone. `contacts` must be fresh
  * rows loaded at send time. Idempotency key `intro-<id>`: a retry within 24h never sends twice.
+ * `scheduledAt` hands it to Resend now to deliver later; our send-only key can't cancel it, so
+ * a scheduled intro is cancelled from the Resend dashboard.
  */
-export async function sendIntroEmail(intro: IntroForEmail, contacts: Contact[]): Promise<EmailSend> {
+export async function sendIntroEmail(
+  intro: IntroForEmail,
+  contacts: Contact[],
+  scheduledAt?: string,
+): Promise<EmailSend> {
   const members = contacts;
   const to = introRecipients(members);
   if (!to || to.length < 2) {
@@ -403,7 +424,13 @@ export async function sendIntroEmail(intro: IntroForEmail, contacts: Contact[]):
     return { ok: false, code: "bad_address" };
   }
   return postEmail(
-    { to, subject: introSubject(intro), text: introText(intro, members), html: introHtml(intro, members) },
+    {
+      to,
+      subject: introSubject(intro),
+      text: introText(intro, members),
+      html: introHtml(intro, members),
+      ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
+    },
     `intro-${intro.id}`,
     "intro_email",
     { introId: intro.id, recipients: to.length },
@@ -455,6 +482,40 @@ export async function sendFinishSignupEmail(lead: { id: number; email: string },
     `lead-${lead.id}`,
     "lead_email",
     { leadId: lead.id, photo },
+  );
+}
+
+/**
+ * "We found you a match" to a member in a draft intro who hasn't said yes to sharing yet. The
+ * button is their single-use /share-ok link; the email says nothing about who the match is. Key
+ * `matchfound-<round>-<signup>`, so one round never emails a member twice.
+ */
+export async function sendMatchFoundEmail(
+  member: { id: number; email: string; firstName: string },
+  roundId: number,
+  url: string,
+  photo: EmailPhoto,
+  scheduledAt?: string,
+): Promise<EmailSend> {
+  const check = checkEmail(member.email);
+  if (!check.ok) {
+    logServer("error", "matchfound_email_failed", { signupId: member.id, code: "bad_address" });
+    return { ok: false, code: "bad_address" };
+  }
+  if (!process.env.RESEND_API_KEY?.trim() && process.env.NODE_ENV !== "production") {
+    console.info(`[dev] share-ok link for signup ${member.id}: ${url}`);
+  }
+  return postEmail(
+    {
+      to: [check.email],
+      subject: matchFoundCopy.subject,
+      text: finishProfileText(member.firstName, url, matchFoundCopy),
+      html: finishProfileHtml(member.firstName, photo, url, finishProfilePhotoUrl(photo), matchFoundCopy),
+      ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
+    },
+    `matchfound-${roundId}-${member.id}`,
+    "matchfound_email",
+    { signupId: member.id, roundId, photo },
   );
 }
 

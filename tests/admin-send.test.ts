@@ -88,6 +88,36 @@ describe("POST /admin/send", () => {
     expectNothingPersonalLogged();
   });
 
+  it("when=8am hands each intro to Resend with scheduled_at at the next 8am in Boston", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-05T05:05:00Z") });
+    try {
+      const store = setup();
+      const res = await post({ round_id: "7", expected: "2", confirm: "yes", when: "8am" });
+      expect(Object.fromEntries(location(res))).toEqual({ result: "scheduled", n: "2", f: "0" });
+      for (const [, init] of fetchMock.mock.calls) {
+        expect(JSON.parse(String(init?.body)).scheduled_at).toBe("2026-11-05T08:00:00-05:00");
+      }
+      expect(store.finishIntro).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends right away with no scheduled_at when `when` is missing or now", async () => {
+    setup();
+    await post({ round_id: "7", expected: "2", confirm: "yes", when: "now" });
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(JSON.parse(String(init?.body))).not.toHaveProperty("scheduled_at");
+    }
+  });
+
+  it("refuses an unknown `when`", async () => {
+    const store = setup();
+    const res = await post({ round_id: "7", expected: "2", confirm: "yes", when: "tuesday" });
+    expect(location(res).get("result")).toBe("bad_request");
+    expect(store.openRound).not.toHaveBeenCalled();
+  });
+
   it("refuses without the checkbox, before touching the store", async () => {
     const store = setup();
     const res = await post({ round_id: "7", expected: "2" });

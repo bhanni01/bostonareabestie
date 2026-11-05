@@ -57,3 +57,31 @@ export function monthDayLabel({ year, month, day }: CalendarDay): string {
     .format(new Date(Date.UTC(year, month - 1, day)))
     .toLowerCase();
 }
+
+/** "-05:00": the UTC offset of `timeZone` at the instant `at`. */
+function offsetAt(at: Date, timeZone: string): string {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName")?.value;
+  const m = /GMT([+-]\d{2}:\d{2})/.exec(name ?? "");
+  return m ? m[1]! : "+00:00";
+}
+
+/** "2026-11-06T08:00:00-05:00": `hour` o'clock on a Boston calendar day, with that day's offset. */
+function bostonHour(day: CalendarDay, hour: number, timeZone: string): string {
+  // Noon UTC is the same calendar day in Boston, and past any 2am DST switch.
+  const noon = new Date(Date.UTC(day.year, day.month - 1, day.day, 12));
+  return `${isoDay(day)}T${String(hour).padStart(2, "0")}:00:00${offsetAt(noon, timeZone)}`;
+}
+
+/**
+ * The next `hour` o'clock in Boston, for a Resend `scheduled_at`: today's if it is still ahead,
+ * else tomorrow's. At 12:05am Thursday that is 8am the same Thursday.
+ */
+export function nextBostonHour(now: Date, hour: number, timeZone: string = BOSTON_TIME_ZONE): string {
+  const today = dayIn(now, timeZone);
+  const todays = bostonHour(today, hour, timeZone);
+  if (new Date(todays).getTime() > now.getTime()) return todays;
+  const t = new Date(Date.UTC(today.year, today.month - 1, today.day) + DAY_MS);
+  return bostonHour({ year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate() }, hour, timeZone);
+}

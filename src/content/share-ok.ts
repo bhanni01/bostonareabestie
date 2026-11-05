@@ -9,13 +9,13 @@ export const shareOkPage = {
   kicker: "contact sharing",
   heading: "ready for intros?",
   intro:
-    "when we match you, your match gets your first name, age, pronouns, neighborhood and email, and you get theirs. tap below if that's ok.",
+    "when we match you, your match gets your first name, age, pronouns, neighborhood and email, and you get theirs. never your phone number. tap below if that's ok.",
   button: "yes, include me in intros",
   submitting: "saving…",
   results: {
     ok: {
       heading: "you're in",
-      body: `look out for an intro email from bestie@${site.domain}. to pause or stop, reply to any intro or email ${site.legal.email}.`,
+      body: `once your match says yes too, you both get an intro email from bestie@${site.domain} with each other's details. to pause or stop, reply to any intro or email ${site.legal.email}.`,
     },
     expired: {
       heading: "this link expired",

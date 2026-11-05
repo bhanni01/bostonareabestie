@@ -110,3 +110,22 @@ export const finishSignupCopy = {
   signoff: "boston area bestie",
   photos: finishProfileCopy.photos,
 } as const;
+
+// ---- We found you a match (members who haven't said yes to sharing yet) -------------------
+// Same layout as the finish-your-profile email. The button is their single-use /share-ok link:
+// saying yes there is what lets the intro go out. Nothing about the match is in this email.
+export const matchFoundCopy = {
+  subject: "we found you a boston bestie",
+  preheader: "one tap to see who.",
+  heading: (firstName: string) => (firstName ? `hi ${firstName}, we found you a match` : "we found you a match"),
+  body: [
+    "we matched you with someone in boston this week.",
+    "to see who, tap the button. that says yes to sharing your first name, age, pronouns, neighborhood and email with your match. your phone number stays private.",
+    "once your match says yes too, we email you both an intro so you can plan a time to meet.",
+  ],
+  button: "see my match",
+  time: `the link works once and expires in ${SHARE_TOKEN_TTL_DAYS} days.`,
+  ignore: "if you'd rather not, ignore this email. we won't share anything about you.",
+  signoff: "boston area bestie",
+  photos: finishProfileCopy.photos,
+} as const;

@@ -1,9 +1,19 @@
 import { adminPage as copy, isAdminResult, type AdminCounts } from "@/content/admin";
 import { emailPhotoFor, leadPhotoFor } from "@/lib/email-photo";
 import { runMatching } from "@/lib/matching";
+import { nextBostonHour } from "@/lib/next-thursday";
 import type { MatchRun, Member, Unmatched } from "@/lib/matching/types";
 import { adminHeaders, adminNotAllowed, guardAdmin } from "@/lib/server/admin-auth";
-import { lostMember, recipientCount, sendable, sendPlan, STUCK_MS } from "@/lib/server/admin-round";
+import {
+  lostMember,
+  matchFoundList,
+  notYetConsented,
+  recipientCount,
+  sendable,
+  sendPlan,
+  splitByConsent,
+  STUCK_MS,
+} from "@/lib/server/admin-round";
 import { escapeHtml as esc } from "@/lib/server/email";
 import { dailyCap, matchFrom, orderContacts, introText, resendConfigured } from "@/lib/server/intro-email";
 import {
@@ -48,11 +58,15 @@ function banner(params: URLSearchParams): string {
   return `<p class="banner" role="status">${esc(copy.results[result](counts))}</p>`;
 }
 
-function personLine(id: number, contacts: Map<number, Contact>, members: Map<number, Member>): string {
+function personLine(id: number, contacts: Map<number, Contact>, members: Map<number, Member>, waiting: Set<number>): string {
   const m = contacts.get(id) ?? members.get(id);
   if (!m) return `<li>#${id} <span class="warn">${esc(copy.memberGone)}</span></li>`;
   const stage = copy.lifeStage[m.lifeStage] ?? m.lifeStage;
-  const gone = contacts.has(id) ? "" : ` <span class="warn">${esc(copy.memberGone)}</span>`;
+  const gone = contacts.has(id)
+    ? ""
+    : waiting.has(id)
+      ? ` <span class="tag">${esc(copy.notYetYes)}</span>`
+      : ` <span class="warn">${esc(copy.memberGone)}</span>`;
   return `<li><strong>${esc(m.firstName)}</strong> #${m.id} · ${esc(copy.age(m.age))} · ${esc(m.neighborhood)} · ${esc(stage)}${gone}</li>`;
 }
 
@@ -63,8 +77,9 @@ function introCard(
   members: Map<number, Member>,
   contactsLoaded: boolean,
   now: number,
+  waiting: Set<number>,
 ): string {
-  const people = row.memberIds.map((id) => personLine(id, contacts, members)).join("");
+  const people = row.memberIds.map((id) => personLine(id, contacts, members, waiting)).join("");
   const reasons = row.reasons.map((r) => `<li>${esc(r.text)}</li>`).join("");
   const notes: string[] = [];
   let stuckForm = "";
@@ -81,6 +96,8 @@ function introCard(
     }
   }
   if (row.status !== "sent" && row.status !== "removed" && lostMember(row)) notes.push(copy.memberLeft);
+  const isWaiting = (row.status === "draft" || row.status === "failed") && row.memberIds.some((id) => waiting.has(id));
+  if (isWaiting) notes.push(copy.waitingNote);
   if (row.error) notes.push(copy.errorCode(row.error));
   if (row.sentAt) notes.push(`${copy.status.sent} ${when(row.sentAt)}`);
 
@@ -104,7 +121,7 @@ function introCard(
   }
 
   return `<article class="${esc(row.status)}">
-<h3>${esc(copy.introHeading(index + 1, row.kind, row.percent))} <span class="tag">${esc(copy.status[row.status])}</span></h3>
+<h3>${esc(copy.introHeading(index + 1, row.kind, row.percent))} <span class="tag">${esc(isWaiting ? copy.notYetYes : copy.status[row.status])}</span></h3>
 <p class="meta">intro #${row.id} · ${esc(copy.score(row.score))}</p>
 <ul class="people">${people}</ul>
 <p class="label">${esc(copy.reasonsHeading)}</p>
@@ -221,15 +238,16 @@ function htmlResponse(body: string): Response {
 }
 
 async function loadEverything(store: MatchingStore) {
-  const [pool, round, sentToday, pastPairs, constants, priorityIds] = await Promise.all([
+  const [pool, preview, round, sentToday, pastPairs, constants, priorityIds] = await Promise.all([
     store.loadPool(),
+    store.loadPreviewPool(),
     store.openRound(),
     store.countSentToday(),
     store.loadPastPairs(),
     store.loadFrozenConstants(),
     store.loadPriorityIds(),
   ]);
-  return { pool, round, sentToday, pastPairs, constants, priorityIds };
+  return { pool, preview, round, sentToday, pastPairs, constants, priorityIds };
 }
 
 export async function GET(request: Request) {
@@ -261,17 +279,22 @@ export async function GET(request: Request) {
     problems.push(isMatchingSchemaMissing(err) ? copy.setup.migration : copy.setup.loadFailed);
     return htmlResponse(parts.join("") + setup());
   }
-  const { pool, round, sentToday, pastPairs, constants, priorityIds } = data;
-  const members = new Map(pool.members.map((m) => [m.id, m]));
+  const { pool, preview, round, sentToday, pastPairs, constants, priorityIds } = data;
+  // Everyone verified, so a draft made with "include everyone" still shows names.
+  const members = new Map([...preview.members, ...pool.members].map((m) => [m.id, m]));
+  const waiting = notYetConsented(preview);
   const cap = dailyCap();
   const fit = Math.max(0, cap - sentToday);
   const now = Date.now();
 
   // A fresh run for the unmatched reasons and the stats. Pure and deterministic, so with the
-  // same pool it says the same thing the draft was made from.
+  // same pool it says the same thing the draft was made from. A draft that holds anyone who
+  // hasn't said yes was made with "include everyone", so it reruns on that pool.
+  const everyone = round?.intros.some((r) => r.memberIds.some((id) => waiting.has(id))) ?? false;
+  const runPool = everyone ? preview.members : pool.members;
   let run: MatchRun | null = null;
   try {
-    run = runMatching({ members: pool.members, pastPairs, constants, priorityIds });
+    run = runMatching({ members: runPool, pastPairs, constants, priorityIds });
   } catch (err) {
     logServer("error", "admin_match_preview_failed", { error: err instanceof Error ? err.name : "unknown" });
   }
@@ -323,7 +346,9 @@ export async function GET(request: Request) {
 
   if (!round) {
     parts.push(`<section><h2>${esc(copy.poolHeading)}</h2>${p(copy.pool(pool.members.length))}
-<form method="post" action="/admin/round"><input type="hidden" name="action" value="create"><button class="big">${esc(copy.makeButton)}</button></form>
+<form method="post" action="/admin/round"><input type="hidden" name="action" value="create">
+<label><input type="checkbox" name="everyone" value="yes" checked> ${esc(copy.makeEveryone(waiting.size))}</label>
+<button class="big">${esc(copy.makeButton)}</button></form>
 ${p(copy.makeNote, "note")}</section>`);
     // After a send the round closes, so show it here: the owner sees it went out.
     const last = await store.lastSentRound().catch((err: unknown) => {
@@ -350,20 +375,47 @@ ${p(copy.makeNote, "note")}</section>`);
   }
 
   const plan = sendPlan(round, now);
-  const toSend = sendable(plan);
+  const split = splitByConsent(sendable(plan), waiting);
+  const toSend = split.ready;
   const recipients = recipientCount(toSend);
   const anySent = round.intros.some((r) => r.status === "sent" || r.status === "sending");
 
   const cards = round.intros
-    .map((row, i) => introCard(row, i, contacts, members, contactsLoaded, now))
+    .map((row, i) => introCard(row, i, contacts, members, contactsLoaded, now, waiting))
     .join("\n");
   parts.push(`<h2>${esc(copy.roundHeading(round.id, when(round.createdAt)))}</h2>
 ${p(copy.constants(round.constants.floor, round.constants.p95), "meta")}
 ${cards}`);
 
+  // Intros waiting on a yes: the "we found you a match" email to whoever hasn't had a yes link.
+  if (split.waiting.length > 0) {
+    const ask: string[] = [`<h2>${esc(copy.matchFoundHeading)}</h2>`, p(copy.matchFoundNote(split.waiting.length), "note")];
+    const people = await matchFoundList(store, round.id, now).catch((err: unknown) => {
+      logServer("error", "admin_matchfound_list_failed", storeErrorFields(err));
+      return null;
+    });
+    if (people === null) ask.push(p(copy.setup.loadFailed, "problem"));
+    else if (people.length === 0) ask.push(p(copy.matchFoundAllAsked));
+    else {
+      const rows = people
+        .map((m) => `<li><strong>${esc(m.firstName || "?")}</strong> #${m.id} · ${esc(copy.photoNames[emailPhotoFor(m.member)])}</li>`)
+        .join("");
+      ask.push(`<ul>${rows}</ul>
+<form method="post" action="/admin/matchfound">
+<input type="hidden" name="round_id" value="${round.id}">
+<input type="hidden" name="expected" value="${people.length}">
+<label><input type="checkbox" name="confirm" value="1" required> ${esc(copy.matchFoundConfirm(people.length))}</label>
+<label><input type="radio" name="when" value="8am" checked> ${esc(copy.sendAt8(nextBostonHour(new Date(now), 8)))}</label>
+<label><input type="radio" name="when" value="now"> ${esc(copy.sendNow)}</label>
+<button class="big">${esc(copy.matchFoundButton(people.length))}</button>
+</form>`);
+    }
+    parts.push(`<section>${ask.join("\n")}</section>`);
+  }
+
   const send: string[] = [`<h2>${esc(copy.sendHeading)}</h2>`];
   if (toSend.length === 0) {
-    send.push(p(copy.nothingToSend));
+    send.push(p(split.waiting.length > 0 ? copy.nothingReady : copy.nothingToSend));
   } else {
     send.push(p(copy.sendRecipients(recipients, fit)));
     if (recipients > fit) {
@@ -373,6 +425,8 @@ ${cards}`);
 <input type="hidden" name="round_id" value="${round.id}">
 <input type="hidden" name="expected" value="${toSend.length}">
 <label><input type="checkbox" name="confirm" value="yes" required> ${esc(copy.sendConfirm(toSend.length))}</label>
+<label><input type="radio" name="when" value="8am" checked> ${esc(copy.sendAt8(nextBostonHour(new Date(), 8)))}</label>
+<label><input type="radio" name="when" value="now"> ${esc(copy.sendNow)}</label>
 <button class="big">${esc(copy.sendButton(toSend.length))}</button>
 </form>`);
     }
@@ -386,7 +440,7 @@ ${cards}`);
   }
   parts.push(`<section>${send.join("\n")}</section>`);
 
-  parts.push(unmatchedSection(unmatchedForRound(round, run, pool.members), members, pool.incomplete));
+  parts.push(unmatchedSection(unmatchedForRound(round, run, runPool), members, everyone ? preview.incomplete : pool.incomplete));
   parts.push(statsSection(run, members));
   return htmlResponse(parts.join("\n"));
 }

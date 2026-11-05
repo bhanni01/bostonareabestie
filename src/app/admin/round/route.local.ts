@@ -3,8 +3,11 @@ import { adminNotAllowed, backToAdmin, formId, guardAdmin, readAdminForm } from 
 import { getMatchingStore, MatchingStateError } from "@/lib/server/matching-store";
 import { logServer, storeErrorFields } from "@/lib/server/store";
 
-// POST /admin/round (form: action=create | action=discard&round_id=N) from /admin.
+// POST /admin/round (form: action=create[&everyone=yes] | action=discard&round_id=N) from /admin.
 // create: runs the matcher on the current pool and saves a draft round. Nothing is emailed.
+// everyone=yes also matches verified members who haven't said yes to sharing contact details:
+// their intros wait in the draft, they get a "we found you a match" email with the yes link
+// (/admin/matchfound), and /admin/send only sends an intro once everyone in it said yes.
 // Refuses when a draft already exists. discard: throws away the open draft, only while none of
 // its intros has gone out. Then a 303 back to /admin.
 
@@ -22,8 +25,9 @@ export async function POST(request: Request) {
   if (action === "create") {
     try {
       if (await store.openRound()) return backToAdmin("round_exists");
+      const everyone = form.get("everyone") === "yes";
       const [pool, pastPairs, constants, priorityIds] = await Promise.all([
-        store.loadPool(),
+        everyone ? store.loadPreviewPool() : store.loadPool(),
         store.loadPastPairs(),
         store.loadFrozenConstants(),
         store.loadPriorityIds(),
@@ -39,6 +43,7 @@ export async function POST(request: Request) {
         intros: run.intros.length,
         unmatched: run.unmatched.length,
         pool: pool.members.length,
+        everyone,
       });
       return backToAdmin("created", { n: run.intros.length });
     } catch (err) {

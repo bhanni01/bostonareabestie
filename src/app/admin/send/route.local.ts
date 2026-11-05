@@ -1,11 +1,21 @@
 import { adminNotAllowed, backToAdmin, formId, guardAdmin, readAdminForm } from "@/lib/server/admin-auth";
-import { lostMember, recipientCount, runLimited, sendable, sendPlan } from "@/lib/server/admin-round";
+import {
+  lostMember,
+  notYetConsented,
+  recipientCount,
+  runLimited,
+  sendable,
+  sendPlan,
+  splitByConsent,
+} from "@/lib/server/admin-round";
 import { dailyCap, orderContacts, resendConfigured, sendIntroEmail } from "@/lib/server/intro-email";
+import { nextBostonHour } from "@/lib/next-thursday";
 import { getMatchingStore, type Contact, type RoundIntroRow } from "@/lib/server/matching-store";
 import { logServer, storeErrorFields } from "@/lib/server/store";
 
-// POST /admin/send (form: round_id, expected, confirm=yes) from /admin. Sends the open draft's
-// kept intros, one Resend POST /emails per intro, 3 at a time.
+// POST /admin/send (form: round_id, expected, confirm=yes, when=now|8am) from /admin. Sends the
+// open draft's kept intros, one Resend POST /emails per intro, 3 at a time. when=8am hands them
+// to Resend now with scheduled_at set to the next 8am in Boston; they count as sent here.
 //
 // Never twice: every intro is claimed in the database first (claim_match_intro: draft, failed,
 // or a `sending` row whose last try is 5 minutes to 24 hours old -> sending; only one caller
@@ -15,7 +25,8 @@ import { logServer, storeErrorFields } from "@/lib/server/store";
 //
 // Refuses when the round or the number of intros changed since the page was loaded, when the
 // "i checked" box is unticked, and when the recipients would pass RESEND_DAILY_CAP today.
-// Contacts are reloaded here, so anyone who unverified, paused, withdrew consent or was deleted
+// Intros where someone hasn't said yes to sharing contact details yet stay in the draft, untouched,
+// for a later send. Contacts are reloaded here, so anyone who unverified, paused, withdrew consent or was deleted
 // since the draft drops their intro (failed: member_ineligible). Then a 303 back to /admin.
 
 export const maxDuration = 60;
@@ -37,6 +48,9 @@ export async function POST(request: Request) {
   const expected = expectedRaw && /^\d{1,6}$/.test(expectedRaw) ? Number(expectedRaw) : null;
   if (roundId === null || expected === null) return backToAdmin("bad_request");
   if (form.get("confirm") !== "yes") return backToAdmin("not_confirmed");
+  const when = form.get("when") ?? "now";
+  if (when !== "now" && when !== "8am") return backToAdmin("bad_request");
+  const scheduledAt = when === "8am" ? nextBostonHour(new Date(started), 8) : undefined;
 
   const store = getMatchingStore();
   if (!store) return backToAdmin("unavailable");
@@ -47,7 +61,8 @@ export async function POST(request: Request) {
   try {
     const round = await store.openRound();
     if (!round || round.id !== roundId) return backToAdmin("round_changed");
-    rows = sendable(sendPlan(round, started));
+    const waiting = notYetConsented(await store.loadPreviewPool());
+    rows = splitByConsent(sendable(sendPlan(round, started)), waiting).ready;
     if (rows.length !== expected) {
       logServer("warn", "admin_send_count_mismatch", { roundId, expected, actual: rows.length });
       return backToAdmin("count_mismatch");
@@ -106,6 +121,7 @@ export async function POST(request: Request) {
     const result = await sendIntroEmail(
       { id: row.id, kind: row.kind, percent: row.percent, reasons: row.reasons },
       ordered,
+      scheduledAt,
     );
     if (result.ok) {
       sent++;
@@ -129,7 +145,8 @@ export async function POST(request: Request) {
 
   const begun = await runLimited(rows, CONCURRENCY, sendOne, () => Date.now() > deadline);
   const left = rows.length - begun;
-  logServer("info", "admin_send_done", { roundId, sent, failed, left, ms: Date.now() - started });
+  logServer("info", "admin_send_done", { roundId, sent, failed, left, scheduled: Boolean(scheduledAt), ms: Date.now() - started });
+  if (scheduledAt && left === 0) return backToAdmin("scheduled", { n: sent, f: failed });
   return backToAdmin(left > 0 ? "partial" : "sent", { n: sent, f: failed, left });
 }
 

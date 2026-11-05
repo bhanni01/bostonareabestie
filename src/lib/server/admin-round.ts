@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { Round, RoundIntroRow } from "@/lib/server/matching-store";
+import type { Member } from "@/lib/matching/types";
+import type { MatchingStore, Round, RoundIntroRow } from "@/lib/server/matching-store";
 
 // Rules shared by GET /admin and POST /admin/send: which intros a send click may touch, and how
 // many emails that costs.
@@ -57,6 +58,43 @@ export function lostMember(row: Pick<RoundIntroRow, "memberIds" | "size">): bool
 /** Intros the next send click sends: the number the form posts as `expected`. */
 export function sendable(plan: SendPlan): RoundIntroRow[] {
   return [...plan.claim, ...plan.retry];
+}
+
+/**
+ * Verified members who haven't said yes to sharing contact details yet, from loadPreviewPool.
+ * A round made with "include everyone" can hold them; their intros wait until they say yes.
+ */
+export function notYetConsented(preview: { members: Array<{ id: number }>; consentedIds: number[] }): Set<number> {
+  const yes = new Set(preview.consentedIds);
+  return new Set(preview.members.map((m) => m.id).filter((id) => !yes.has(id)));
+}
+
+/** Splits intros into ready (everyone said yes) and waiting (someone hasn't yet). */
+export function splitByConsent<T extends { memberIds: number[] }>(
+  rows: T[],
+  waiting: Set<number>,
+): { ready: T[]; waiting: T[] } {
+  const out = { ready: [] as T[], waiting: [] as T[] };
+  for (const row of rows) (row.memberIds.some((id) => waiting.has(id)) ? out.waiting : out.ready).push(row);
+  return out;
+}
+
+export type MatchFoundPerson = { id: number; email: string; firstName: string; member: Member };
+
+/** Who this click emails: in a sendable intro, not yet agreed, never sent a yes link. Lowest id first. */
+export async function matchFoundList(store: MatchingStore, roundId: number, now: number): Promise<MatchFoundPerson[] | null> {
+  const round = await store.openRound();
+  if (!round || round.id !== roundId) return null;
+  const preview = await store.loadPreviewPool();
+  const waiting = notYetConsented(preview);
+  const inRound = new Set(sendable(sendPlan(round, now)).flatMap((r) => r.memberIds).filter((id) => waiting.has(id)));
+  if (inRound.size === 0) return [];
+  const members = new Map(preview.members.map((m) => [m.id, m]));
+  const never = await store.listNeedingShareConsent(10_000);
+  return never.flatMap((p) => {
+    const member = members.get(p.id);
+    return inRound.has(p.id) && member ? [{ ...p, member }] : [];
+  });
 }
 
 /** Emails a set of intros costs against the daily cap: one per recipient. */

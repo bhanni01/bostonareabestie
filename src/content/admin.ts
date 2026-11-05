@@ -42,6 +42,17 @@ export const adminPage = {
   pool: (n: number) => `${n} ${n === 1 ? "member is" : "members are"} ready to match.`,
   makeButton: "make this week's matches",
   makeNote: "runs the matcher and saves a draft. nothing is emailed until you send.",
+  makeEveryone: (n: number) =>
+    `also match the ${n} verified ${n === 1 ? "member" : "members"} who haven't said yes to sharing yet. they get a "we found you a match" email first, and their intro waits for the yes.`,
+  notYetYes: "hasn't said yes yet",
+  waitingNote: "waiting: someone here hasn't said yes to sharing. it sends once they all have.",
+  matchFoundHeading: "we found you a match",
+  matchFoundNote: (n: number) =>
+    `${n} ${n === 1 ? "intro is" : "intros are"} waiting on a yes. this emails each person who hasn't said yes a single-use link. the email names nobody.`,
+  matchFoundAllAsked: "everyone waiting already has a link. intros send once they tap yes: come back and send.",
+  matchFoundConfirm: (n: number) => `email ${n} ${n === 1 ? "person" : "people"}`,
+  matchFoundButton: (n: number) => `send ${n} "we found you a match" ${n === 1 ? "email" : "emails"}`,
+  nothingReady: "no intro is ready yet: each waits until everyone in it says yes.",
 
   roundHeading: (id: number, when: string) => `draft round #${id}, made ${when}`,
   roundSent: (id: number) => `round #${id}`,
@@ -75,6 +86,9 @@ export const adminPage = {
   sendHeading: "send",
   sendConfirm: (n: number) => `i checked ${n} ${n === 1 ? "intro" : "intros"}`,
   sendButton: (n: number) => `send ${n} ${n === 1 ? "intro" : "intros"}`,
+  /** `at` is "2026-11-05T08:00:00-05:00". */
+  sendAt8: (at: string) => `deliver at 8am boston time, ${at.slice(5, 10).replace("-", "/")}`,
+  sendNow: "deliver right away",
   sendRecipients: (r: number, fit: number) => `${r} recipients. ${fit} emails fit today.`,
   sendOverCap: "that is more than fit today. remove some intros or send tomorrow.",
   nothingToSend: "nothing left to send in this round.",
@@ -109,6 +123,12 @@ export const adminPage = {
     intro_marked_failed: () => "marked failed. remove it, or send again to retry.",
     sent: (c: AdminCounts) =>
       `sent ${c.n} ${c.n === 1 ? "intro" : "intros"}.${c.f ? ` ${c.f} didn't go out or may not have: see below. send again in 5 minutes to retry (Resend drops repeats).` : ""}`,
+    scheduled: (c: AdminCounts) =>
+      `${c.n} ${c.n === 1 ? "intro" : "intros"} scheduled for 8am. to cancel one, use the Resend dashboard.${c.f ? ` ${c.f} didn't go to Resend: see below, then send again.` : ""}`,
+    matchfound_sent: (c: AdminCounts) =>
+      `"we found you a match" went to ${c.n} ${c.n === 1 ? "person" : "people"}.${c.f ? ` ${c.f} failed: click again to retry them.` : ""}${c.left ? ` ${c.left} not started: click again.` : ""}`,
+    matchfound_none: () => "nobody is waiting for that email.",
+    matchfound_failed: () => "couldn't load who to email. try again.",
     partial: (c: AdminCounts) =>
       `sent ${c.n}, ${c.f} failed, ${c.left} not started (time ran out). send again to finish.`,
     count_mismatch: () => "the round changed since you loaded the page. check it again, then send.",
