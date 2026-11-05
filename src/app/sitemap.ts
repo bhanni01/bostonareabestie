@@ -14,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages: MetadataRoute.Sitemap = [
     { url: abs("/"), lastModified: updated, changeFrequency: "weekly", priority: 1 },
   ];
+  pages.push({ url: abs(site.links.faq), lastModified: updated, changeFrequency: "monthly", priority: 0.6 });
   if (internal(site.links.careers)) {
     pages.push({ url: abs(site.links.careers), lastModified: updated, changeFrequency: "monthly", priority: 0.5 });
     for (const role of roles) {

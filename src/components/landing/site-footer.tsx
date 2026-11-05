@@ -9,6 +9,7 @@ const focusRing =
 
 const resources = [
   { label: "careers", href: site.links.careers },
+  { label: "faq", href: site.links.faq },
   { label: "terms and conditions", href: site.links.terms },
 ] as const;
 
