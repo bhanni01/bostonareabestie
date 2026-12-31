@@ -4,7 +4,7 @@ import { AttributionCapture } from "@/lib/attribution";
 import photo from "../../../public/photos/friends-running.jpg";
 import { EmailForm } from "./email-form";
 
-// The page's one picture (docs/design/SIMPLE.md). The two friends sit about 22-65% across, so the
+// The page's one picture. The two friends sit about 22-65% across, so the
 // crop centers a little left of middle to keep both in frame on narrow screens.
 const PHOTO_POSITION = "44% 55%";
 

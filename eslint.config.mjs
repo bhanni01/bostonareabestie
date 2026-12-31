@@ -15,10 +15,6 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Throwaway QA scripts and screenshots (gitignored).
     ".qa/**",
-    // Agent worktrees (untracked copies of the repo).
-    ".claude/worktrees/**",
-    // Vendored skill reference files (not app code).
-    ".claude/skills/**",
   ]),
 ]);
 

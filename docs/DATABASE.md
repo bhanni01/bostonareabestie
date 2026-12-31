@@ -646,8 +646,8 @@ select has_table_privilege('anon', 'public.signups', 'select') as anon_can_read;
 Four rows, then `false`. Signups saved before 007 keep working: their links have no submission
 and verify the existing row, and "send me a new link" by email still reaches them.
 
-`.claude/ralph/security-fixes/sqlcheck.mjs` runs every migration on PGlite and checks all of
-this, including the attacker-first case (instructions at the top of the file).
+Every migration here was run on PGlite and checked against all of this, including the
+attacker-first case.
 
 ## Migration: life stage
 

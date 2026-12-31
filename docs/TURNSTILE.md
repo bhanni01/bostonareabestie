@@ -62,7 +62,7 @@ While a request goes through unchecked, the per-IP rate limits and the 3-per-hou
 apply. Logs never contain the token, the secret, the email or an IP.
 
 Tested on a real server with Cloudflare hanging: 300 requests, 100 at a time, all answered within 5.07 s,
-and the server stayed up (scripts in `.claude/ralph/turnstile/`).
+and the server stayed up.
 
 ## What to watch
 

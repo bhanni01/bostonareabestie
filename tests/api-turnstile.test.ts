@@ -3,8 +3,7 @@ import { bestieTypes, neighborhoods } from "@/content/landing";
 import { captureLogs, chatAnswers, freshIp, jsonRequest } from "./helpers";
 
 // The bot check wired into the two routes that send email, with the real verifyTurnstile and
-// only Cloudflare's siteverify mocked (answers shaped like the real ones recorded in
-// .claude/ralph/turnstile/progress.md).
+// only Cloudflare's siteverify mocked (answers shaped like real siteverify responses).
 
 const pending = vi.hoisted(() => [] as Array<() => unknown>);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(fn) }));

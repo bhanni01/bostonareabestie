@@ -2,7 +2,7 @@
 
 import { VERIFY_TTL_MINUTES } from "@/lib/verify";
 
-// Voice (docs/design/SIMPLE.md): a mystery box. Lowercase, few words, curious and teasing, and
+// Voice: a mystery box. Lowercase, few words, curious and teasing, and
 // still true: one intro email every thursday, free, email confirmed by a link, mutual matches only.
 // Say what it is and what it costs; don't explain how matching works or what the intro looks like.
 // No fake scarcity, invented numbers, members or testimonials.

@@ -1,6 +1,6 @@
 // Legal documents rendered by src/app/legal/[doc]/page.tsx.
 // Entity, contact email, governing law and effective date come from site.legal.
-// Keep these documents true to what the code actually does (see docs/REA-FINDINGS.md and
+// Keep these documents true to what the code actually does (see
 // src/lib/server/store.ts): if data collection, vendors or texting change, update them here.
 
 import { site } from "@/config/site";

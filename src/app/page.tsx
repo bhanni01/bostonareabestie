@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    // One font for the whole landing (docs/design/SIMPLE.md). Set here, not on <html>, so other
+    // One font for the whole landing. Set here, not on <html>, so other
     // routes keep their own fonts and never preload this one.
     <div className={`${sourceSerif.className} bg-bestie-paper`}>
       <main id="main">
